@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["scripts/**/*.ts", "tests/**/*.ts", "playwright.config.ts"],
+  "compilerOptions": {
+    "types": ["node"],
+    "noPropertyAccessFromIndexSignature": false
+  }
+}

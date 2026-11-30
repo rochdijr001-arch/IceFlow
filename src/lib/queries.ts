@@ -1,0 +1,719 @@
+// React Query hooks, one group per table. Reads go straight to the tables (RLS filters
+// what each role sees); stock, sales, payments and closings go through the RPCs.
+import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { supabase } from "./supabase";
+import { edgeFunctionErrorMessage } from "./edge-errors";
+import {
+  ROLE_LABELS,
+  roleFromLabel,
+  type Bon,
+  type Camion,
+  type Cloture,
+  type Depense,
+  type Fournisseur,
+  type PointDeVente,
+  type Produit,
+  type Profile,
+  type Tournee,
+  type Utilisateur,
+  type Vente,
+} from "./types";
+
+// Untyped client (no generated Database types): rows are mapped explicitly below.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = any;
+
+function unwrap<T = Row>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+/** For update/delete: RLS silently skips forbidden rows, so an empty result means "refused". */
+function ensureRows(
+  res: { data: unknown[] | null; error: { message: string } | null },
+  message = "Action refusée.",
+) {
+  const rows = unwrap(res);
+  if (!rows || rows.length === 0) throw new Error(message);
+}
+
+export const keys = {
+  pdv: ["points_de_vente"],
+  produits: ["produits"],
+  camions: ["camions"],
+  stock: ["stock"],
+  tournees: ["tournees"],
+  bons: ["bons"],
+  ventes: ["ventes"],
+  paiements: ["paiements"],
+  clotures: ["clotures"],
+  depenses: ["depenses"],
+  fournisseurs: ["fournisseurs"],
+  profiles: ["profiles"],
+} satisfies Record<string, QueryKey>;
+
+const num = (v: unknown) => Number(v ?? 0);
+
+// -----------------------------------------------------------------------------
+// Simple reference tables: list non-archived rows, insert/update, archive instead of delete
+// -----------------------------------------------------------------------------
+function useArchivableTable<T extends { id: string }>(opts: {
+  table: string;
+  key: QueryKey;
+  order: string;
+  ascending?: boolean;
+  map: (r: Row) => T;
+  toDb: (row: T) => Record<string, unknown>;
+  /** Wider key to refresh after writes (defaults to key). */
+  invalidateKey?: QueryKey;
+}) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: opts.key,
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from(opts.table)
+          .select("*")
+          .eq("archived", false)
+          .order(opts.order, { ascending: opts.ascending ?? true }),
+      ).map(opts.map),
+  });
+  const invalidate = () => qc.invalidateQueries({ queryKey: opts.invalidateKey ?? opts.key });
+  const save = useMutation({
+    mutationFn: async (row: T) => {
+      const values = opts.toDb(row);
+      if (row.id)
+        ensureRows(await supabase.from(opts.table).update(values).eq("id", row.id).select("id"));
+      else unwrap(await supabase.from(opts.table).insert(values));
+    },
+    onSuccess: invalidate,
+  });
+  const archive = useMutation({
+    mutationFn: async (id: string) =>
+      ensureRows(
+        await supabase.from(opts.table).update({ archived: true }).eq("id", id).select("id"),
+      ),
+    onSuccess: invalidate,
+  });
+  return {
+    rows: query.data ?? [],
+    isLoading: query.isLoading,
+    save: save.mutateAsync,
+    remove: archive.mutate,
+  };
+}
+
+const mapPdv = (r: Row): PointDeVente => ({
+  id: r.id,
+  nom: r.nom,
+  responsable: r.responsable,
+  telephone: r.telephone,
+  adresse: r.adresse,
+  solde: num(r.solde),
+});
+export const usePointsDeVente = () =>
+  useArchivableTable<PointDeVente>({
+    table: "points_de_vente",
+    key: keys.pdv,
+    order: "nom",
+    map: mapPdv,
+    toDb: (r) => ({
+      nom: r.nom,
+      responsable: r.responsable,
+      telephone: r.telephone,
+      adresse: r.adresse,
+      solde: num(r.solde),
+    }),
+  });
+
+const mapProduit = (r: Row): Produit => ({
+  id: r.id,
+  nom: r.nom,
+  categorie: r.categorie,
+  unite: r.unite,
+  prix: num(r.prix),
+});
+export const useProduits = () =>
+  useArchivableTable<Produit>({
+    table: "produits",
+    key: keys.produits,
+    order: "nom",
+    map: mapProduit,
+    toDb: (r) => ({
+      nom: r.nom,
+      categorie: r.categorie || "Glaçons",
+      unite: r.unite,
+      prix: num(r.prix),
+    }),
+  });
+
+export const useFournisseurs = () =>
+  useArchivableTable<Fournisseur>({
+    table: "fournisseurs",
+    key: keys.fournisseurs,
+    order: "nom",
+    map: (r) => ({
+      id: r.id,
+      nom: r.nom,
+      contact: r.contact,
+      telephone: r.telephone,
+      produit: r.produit,
+    }),
+    toDb: (r) => ({ nom: r.nom, contact: r.contact, telephone: r.telephone, produit: r.produit }),
+  });
+
+export const useDepenses = () =>
+  useArchivableTable<Depense>({
+    table: "depenses",
+    key: keys.depenses,
+    order: "date",
+    ascending: false,
+    map: (r) => ({
+      id: r.id,
+      date: r.date,
+      libelle: r.libelle,
+      categorie: r.categorie,
+      montant: num(r.montant),
+    }),
+    toDb: (r) => ({
+      date: r.date || undefined,
+      libelle: r.libelle,
+      categorie: r.categorie || "Autre",
+      montant: num(r.montant),
+    }),
+  });
+
+export type CamionRow = {
+  id: string;
+  nom: string;
+  immatriculation: string;
+  livreurId: string | null;
+};
+export const useCamionsCrud = () =>
+  useArchivableTable<CamionRow>({
+    table: "camions",
+    key: [...keys.stock, "camions-crud"],
+    invalidateKey: keys.stock, // also refreshes useCamions
+    order: "nom",
+    map: (r) => ({
+      id: r.id,
+      nom: r.nom,
+      immatriculation: r.immatriculation ?? "",
+      livreurId: r.livreur_id,
+    }),
+    toDb: (r) => ({
+      nom: r.nom,
+      immatriculation: r.immatriculation || null,
+      livreur_id: r.livreurId || null,
+    }),
+  });
+
+// -----------------------------------------------------------------------------
+// Camions (with their stock) and dépôt stock
+// -----------------------------------------------------------------------------
+export function useCamions() {
+  const query = useQuery({
+    queryKey: [...keys.stock, "camions"], // under "stock" so stock invalidations refresh it
+    queryFn: async (): Promise<Camion[]> =>
+      unwrap(
+        await supabase
+          .from("camions")
+          .select("id, nom, livreur_id, stock(produit_id, qte)")
+          .eq("archived", false)
+          .order("nom"),
+      ).map((c: Row) => ({
+        id: c.id,
+        nom: c.nom,
+        livreurId: c.livreur_id,
+        stock: Object.fromEntries((c.stock ?? []).map((s: Row) => [s.produit_id, s.qte])),
+      })),
+  });
+  return { camions: query.data ?? [], isLoading: query.isLoading };
+}
+
+export function useStockDepot() {
+  const query = useQuery({
+    queryKey: [...keys.stock, "depot"],
+    queryFn: async (): Promise<Record<string, number>> =>
+      Object.fromEntries(
+        unwrap(await supabase.from("stock").select("produit_id, qte").is("camion_id", null)).map(
+          (s: Row) => [s.produit_id, s.qte],
+        ),
+      ),
+  });
+  return { stockDepot: query.data ?? {}, isLoading: query.isLoading };
+}
+
+// -----------------------------------------------------------------------------
+// Tournées
+// -----------------------------------------------------------------------------
+const TOURNEE_SELECT =
+  "id, date, statut, camion_id, livreur_id, livreur:profiles!tournees_livreur_id_fkey(nom), tournee_pdv(pdv_id, ordre)";
+const mapTournee = (t: Row): Tournee => ({
+  id: t.id,
+  date: t.date,
+  statut: t.statut,
+  camionId: t.camion_id,
+  livreurId: t.livreur_id,
+  livreur: t.livreur?.nom ?? "",
+  pdvIds: [...(t.tournee_pdv ?? [])]
+    .sort((a: Row, b: Row) => a.ordre - b.ordre)
+    .map((x: Row) => x.pdv_id),
+});
+
+export function useTournees() {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: keys.tournees,
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("tournees")
+          .select(TOURNEE_SELECT)
+          .eq("archived", false)
+          .order("date", { ascending: false }),
+      ).map(mapTournee),
+  });
+  const invalidate = () => qc.invalidateQueries({ queryKey: keys.tournees });
+  const save = useMutation({
+    // One transaction server-side: tournée + ordered points de vente
+    mutationFn: async (t: Omit<Tournee, "livreur" | "date"> & { date?: string }) =>
+      unwrap(
+        await supabase.rpc("enregistrer_tournee", {
+          p_id: t.id || null,
+          p_camion_id: t.camionId,
+          p_livreur_id: t.livreurId,
+          p_statut: t.statut,
+          p_pdv_ids: t.pdvIds,
+          p_date: t.date || null,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+  // A planned tournée is deleted; one with history is archived.
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const deleted = unwrap(
+        await supabase
+          .from("tournees")
+          .delete()
+          .eq("id", id)
+          .eq("statut", "Planifiée")
+          .select("id"),
+      );
+      if (!deleted.length)
+        ensureRows(
+          await supabase.from("tournees").update({ archived: true }).eq("id", id).select("id"),
+        );
+    },
+    onSuccess: invalidate,
+  });
+  return {
+    rows: query.data ?? [],
+    isLoading: query.isLoading,
+    save: save.mutateAsync,
+    remove: remove.mutate,
+  };
+}
+
+/** The signed-in driver's current tournée: the latest unfinished one, else the latest one. */
+export function useMaTournee(livreurId: string) {
+  const query = useQuery({
+    queryKey: [...keys.tournees, "mine", livreurId],
+    queryFn: async () => {
+      const rows = unwrap(
+        await supabase
+          .from("tournees")
+          .select(TOURNEE_SELECT)
+          .eq("livreur_id", livreurId)
+          .eq("archived", false)
+          .order("date", { ascending: false })
+          .limit(10),
+      ).map(mapTournee);
+      return rows.find((t) => t.statut !== "Terminée") ?? rows[0] ?? null;
+    },
+  });
+  return { tournee: query.data ?? null, isLoading: query.isLoading };
+}
+
+/** Driver pages: current tournée + its truck (with stock). */
+export function useTourneeLivreur(livreurId: string) {
+  const { tournee, isLoading } = useMaTournee(livreurId);
+  const { camions, isLoading: camionsLoading } = useCamions();
+  const camion = camions.find((c) => c.id === tournee?.camionId) ?? null;
+  return { tournee, camion, isLoading: isLoading || camionsLoading };
+}
+
+// -----------------------------------------------------------------------------
+// Utilisateurs (profiles) — creation/updates go through the admin-users Edge Function
+// -----------------------------------------------------------------------------
+export function useProfiles() {
+  const query = useQuery({
+    queryKey: keys.profiles,
+    queryFn: async (): Promise<Profile[]> =>
+      unwrap(
+        await supabase
+          .from("profiles")
+          .select("id, nom, telephone, email, role, actif")
+          .order("nom"),
+      ),
+  });
+  return { profiles: query.data ?? [], isLoading: query.isLoading };
+}
+
+async function invokeAdminUsers(body: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke("admin-users", { body });
+  if (error) throw new Error(await edgeFunctionErrorMessage(error, "admin-users"));
+  return data;
+}
+
+export function useUtilisateurs() {
+  const qc = useQueryClient();
+  const { profiles, isLoading } = useProfiles();
+  const rows: Utilisateur[] = profiles.map((p) => ({
+    id: p.id,
+    nom: p.nom,
+    email: p.email ?? "",
+    password: "",
+    role: ROLE_LABELS[p.role],
+    telephone: p.telephone,
+    actif: p.actif ? "Oui" : "Non",
+  }));
+  const invalidate = () => qc.invalidateQueries({ queryKey: keys.profiles });
+  const save = useMutation({
+    mutationFn: async (u: Utilisateur) => {
+      const role = roleFromLabel(u.role);
+      const actif = u.actif !== "Non";
+      const res = (await invokeAdminUsers({
+        action: u.id ? "update" : "create",
+        id: u.id || undefined,
+        email: u.email.trim(),
+        password: u.password || undefined,
+        nom: u.nom,
+        telephone: u.telephone,
+        role,
+        actif,
+      })) as { id?: string } | null;
+      // Supabase Auth applies app_metadata after inserting the account, so the profile trigger
+      // created it as an inactive livreur. Set the real values (allowed for admins by RLS);
+      // a no-op once the Edge Function version that does it server-side is deployed.
+      if (!u.id && res?.id) {
+        ensureRows(
+          await supabase
+            .from("profiles")
+            .update({ nom: u.nom, telephone: u.telephone, role, actif })
+            .eq("id", res.id)
+            .select("id"),
+          "Compte créé, mais le profil n'a pas pu être mis à jour.",
+        );
+      }
+      return res;
+    },
+    onSuccess: invalidate,
+  });
+  const deactivate = useMutation({
+    mutationFn: (id: string) => invokeAdminUsers({ action: "update", id, actif: false }),
+    onSuccess: invalidate,
+  });
+  return { rows, isLoading, save: save.mutateAsync, remove: deactivate.mutate };
+}
+
+// -----------------------------------------------------------------------------
+// Bons de chargement
+// -----------------------------------------------------------------------------
+export function useBons() {
+  const query = useQuery({
+    queryKey: keys.bons,
+    queryFn: async (): Promise<Bon[]> =>
+      unwrap(
+        await supabase
+          .from("bons_chargement")
+          .select(
+            "id, numero, camion_id, date, statut, ecart_motif, livreur:profiles!bons_chargement_livreur_id_fkey(nom), bon_lignes(produit_id, prevu, charge)",
+          )
+          .neq("statut", "Annulé")
+          .order("date", { ascending: false })
+          .order("numero", { ascending: false }),
+      ).map((b: Row) => ({
+        id: b.id,
+        numero: b.numero,
+        camionId: b.camion_id,
+        date: b.date,
+        statut: b.statut,
+        livreur: b.livreur?.nom ?? "",
+        ecartMotif: b.ecart_motif ?? null,
+        lignes: (b.bon_lignes ?? []).map((l: Row) => ({
+          produitId: l.produit_id,
+          prevu: l.prevu,
+          charge: l.charge ?? l.prevu,
+        })),
+      })),
+  });
+  return { bons: query.data ?? [], isLoading: query.isLoading };
+}
+
+function useBonRpc<V>(
+  fn: (v: V) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => unwrap(await fn(v)) as { statut: Bon["statut"]; numero: string },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.bons });
+      qc.invalidateQueries({ queryKey: keys.stock });
+    },
+  });
+}
+export const useCreerBon = () =>
+  useBonRpc(
+    (b: { camionId: string; date: string; lignes: { produitId: string; prevu: number }[] }) =>
+      supabase.rpc("creer_bon", {
+        p_camion_id: b.camionId,
+        p_date: b.date || null,
+        p_lignes: b.lignes.map((l) => ({ produit_id: l.produitId, prevu: l.prevu })),
+      }),
+  );
+export const useApprouverChargement = () =>
+  useBonRpc((bonId: string) => supabase.rpc("approuver_chargement", { p_bon_id: bonId }));
+export const useRejeterChargement = () =>
+  useBonRpc((r: { bonId: string; motif: string }) =>
+    supabase.rpc("rejeter_chargement", { p_bon_id: r.bonId, p_motif: r.motif || null }),
+  );
+
+export function useValiderChargement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (bon: Bon) =>
+      unwrap(
+        await supabase.rpc("valider_chargement", {
+          p_bon_id: bon.id,
+          p_lignes: bon.lignes.map((l) => ({ produit_id: l.produitId, charge: l.charge })),
+        }),
+      ) as { statut: Bon["statut"] },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.bons });
+      qc.invalidateQueries({ queryKey: keys.stock });
+    },
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Ventes, paiements, clôtures
+// -----------------------------------------------------------------------------
+const VENTE_SELECT =
+  "id, numero, tournee_id, pdv_id, date, total, encaisse, vente_lignes(produit_id, qte, prix_unitaire)";
+const mapVente = (v: Row): Vente => ({
+  id: v.id,
+  numero: v.numero,
+  tourneeId: v.tournee_id,
+  pdvId: v.pdv_id,
+  date: v.date,
+  total: num(v.total),
+  encaisse: num(v.encaisse),
+  lignes: (v.vente_lignes ?? []).map((l: Row) => ({
+    produitId: l.produit_id,
+    qte: l.qte,
+    prix: num(l.prix_unitaire),
+  })),
+});
+
+/** Sales since a date (admin dashboard) or for one tournée (driver). */
+export function useVentes(filter: { depuis: string } | { tourneeId: string | undefined }) {
+  const query = useQuery({
+    queryKey: [...keys.ventes, filter],
+    enabled: !("tourneeId" in filter) || !!filter.tourneeId,
+    queryFn: async () => {
+      let q = supabase.from("ventes").select(VENTE_SELECT).order("date");
+      q =
+        "depuis" in filter
+          ? q.gte("date", filter.depuis)
+          : q.eq("tournee_id", filter.tourneeId as string);
+      return unwrap(await q).map(mapVente);
+    },
+  });
+  return { ventes: query.data ?? [], isLoading: query.isLoading };
+}
+
+export function usePaiementsDepuis(depuis: string) {
+  const query = useQuery({
+    queryKey: [...keys.paiements, depuis],
+    queryFn: async () =>
+      unwrap(
+        await supabase.from("paiements").select("montant, created_at").gte("created_at", depuis),
+      ).map((p: Row) => ({ montant: num(p.montant), date: p.created_at as string })),
+  });
+  return { paiements: query.data ?? [], isLoading: query.isLoading };
+}
+
+/** Cash collected on a tournée (sales + old debts): what the driver must hand in. */
+export function usePaiementsTournee(tourneeId: string | undefined) {
+  const query = useQuery({
+    queryKey: [...keys.paiements, "tournee", tourneeId],
+    enabled: !!tourneeId,
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from("paiements")
+          .select("montant, mode, vente_id")
+          .eq("tournee_id", tourneeId as string),
+      ).map((p: Row) => ({
+        montant: num(p.montant),
+        mode: p.mode as string,
+        venteId: p.vente_id as string | null,
+      })),
+  });
+  return { paiements: query.data ?? [], isLoading: query.isLoading };
+}
+
+export type VenteResult = {
+  id: string;
+  numero: number;
+  total: number;
+  encaisse: number;
+  date: string;
+};
+
+export function useEnregistrerVente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: {
+      venteId: string;
+      tourneeId: string;
+      pdvId: string;
+      lignes: { produitId: string; qte: number }[];
+      encaisse: number;
+    }) =>
+      unwrap(
+        await supabase.rpc("enregistrer_vente", {
+          p_tournee_id: v.tourneeId,
+          p_pdv_id: v.pdvId,
+          p_lignes: v.lignes.map((l) => ({ produit_id: l.produitId, qte: l.qte })),
+          p_encaisse: v.encaisse,
+          p_vente_id: v.venteId,
+        }),
+      ) as VenteResult,
+    onSuccess: () => {
+      for (const k of [keys.ventes, keys.stock, keys.pdv, keys.tournees, keys.paiements])
+        qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export function useEnregistrerPaiement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { pdvId: string; montant: number; tourneeId?: string }) =>
+      unwrap(
+        await supabase.rpc("enregistrer_paiement", {
+          p_pdv_id: p.pdvId,
+          p_montant: p.montant,
+          p_tournee_id: p.tourneeId ?? null,
+        }),
+      ) as { id: string; montant: number; created_at: string },
+    onSuccess: () => {
+      for (const k of [keys.pdv, keys.paiements, keys.tournees])
+        qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export function useCloture(tourneeId: string | undefined) {
+  const query = useQuery({
+    queryKey: [...keys.clotures, tourneeId],
+    enabled: !!tourneeId,
+    queryFn: async (): Promise<Cloture | null> => {
+      const c = unwrap<Row>(
+        await supabase
+          .from("clotures")
+          .select("*")
+          .eq("tournee_id", tourneeId as string)
+          .maybeSingle(),
+      );
+      return (
+        c && {
+          id: c.id,
+          tourneeId: c.tournee_id,
+          attendu: num(c.attendu),
+          remis: num(c.remis),
+          ecart: num(c.ecart),
+          justification: c.justification,
+          statut: c.statut,
+        }
+      );
+    },
+  });
+  return { cloture: query.data ?? null, isLoading: query.isLoading };
+}
+
+export function useCloturerTournee() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (c: { tourneeId: string; remis: number; justification: string }) =>
+      unwrap(
+        await supabase.rpc("cloturer_tournee", {
+          p_tournee_id: c.tourneeId,
+          p_remis: c.remis,
+          p_justification: c.justification || null,
+        }),
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.clotures });
+      qc.invalidateQueries({ queryKey: keys.tournees });
+    },
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Clôtures (admin)
+// -----------------------------------------------------------------------------
+export type ClotureAdmin = Cloture & {
+  date: string;
+  livreur: string;
+  commentaireAdmin: string | null;
+  valideAt: string | null;
+};
+export function useClotures() {
+  const query = useQuery({
+    queryKey: [...keys.clotures, "admin"],
+    queryFn: async (): Promise<ClotureAdmin[]> =>
+      unwrap(
+        await supabase
+          .from("clotures")
+          .select("*, livreur:profiles!clotures_livreur_id_fkey(nom), tournee:tournees(date)")
+          .order("created_at", { ascending: false }),
+      ).map((c: Row) => ({
+        id: c.id,
+        tourneeId: c.tournee_id,
+        attendu: num(c.attendu),
+        remis: num(c.remis),
+        ecart: num(c.ecart),
+        justification: c.justification,
+        statut: c.statut,
+        date: c.tournee?.date ?? "",
+        livreur: c.livreur?.nom ?? "",
+        commentaireAdmin: c.commentaire_admin,
+        valideAt: c.valide_at,
+      })),
+  });
+  return { clotures: query.data ?? [], isLoading: query.isLoading };
+}
+
+export function useValiderCloture() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: {
+      clotureId: string;
+      decision: "Validée" | "Rejetée";
+      commentaire?: string;
+    }) =>
+      unwrap(
+        await supabase.rpc("valider_cloture", {
+          p_cloture_id: v.clotureId,
+          p_decision: v.decision,
+          p_commentaire: v.commentaire || null,
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.clotures }),
+  });
+}
