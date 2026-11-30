@@ -44,7 +44,16 @@ function Login() {
   return (
     <div className="grid min-h-screen bg-gradient-frost lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-gradient-ice p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
-        <div className="font-display text-2xl font-bold">IceFlow</div>
+        <div className="flex items-center gap-3 font-display text-2xl font-bold">
+          <img
+            src="/logo-mark.png"
+            alt=""
+            width={48}
+            height={48}
+            className="size-12 rounded-2xl bg-white p-1.5 shadow-ice"
+          />
+          IceFlow
+        </div>
         <div>
           <h2 className="font-display text-5xl font-semibold leading-tight">
             La chaîne du froid,

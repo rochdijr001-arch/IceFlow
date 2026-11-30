@@ -1,39 +1,48 @@
-# Iceflow Route And Stock
+<p align="center"><img src="public/logo-mark.png" alt="IceFlow" width="96" /></p>
 
-Build a frontend-only React + Tailwind + shadcn app called "IceFlow" with no backend. Use mock data in local state. The UI is fully in French and responsive (drivers use phones). Icy blue/white theme, currency DA.
+# IceFlow
 
-Login page with a role selector: Administrateur, Chargeur, Livreur. Each role gets its own menu.
+Application interne de distribution de glaçons et de glaces : stock du dépôt et des camions,
+bons de chargement, tournées, ventes, encaissements, dettes clients et clôtures de caisse.
+Interface en français, pensée pour le téléphone côté livreurs. Devise : DA.
 
-Administrateur (sidebar):
-- Tableau de bord: KPI cards (ventes jour/mois, encaissements, dettes clients, dépenses) and a sales chart
-- Points de vente (table + form: nom, responsable, téléphone, adresse, solde)
-- Produits (Glaçons/Glaces, unité, prix)
-- Stock dépôt et camions
-- Tournées (camion, livreur, points de vente, statut)
-- Dettes clients, Dépenses, Fournisseurs
-- Utilisateurs
+## Rôles
 
-Chargeur: list of loading slips. For each one, enter loaded quantities next to planned ones, then a "Valider le chargement" button. Gaps show in red.
+- **Administrateur** : tableau de bord, points de vente, produits, stock, camions, chargements,
+  tournées, clôtures, dettes clients, dépenses, fournisseurs, utilisateurs.
+- **Chargeur** : bons de chargement (quantités chargées, écarts soumis à l'administrateur).
+- **Livreur** : sa tournée, son camion, ventes, encaissement de dettes, clôture.
 
-Livreur (mobile, bottom nav): Ma tournée, Mon camion (stock), Nouvelle vente (pick a point of sale, +/- quantities, auto total, cash received, receipt), Clôturer la tournée (summary of sales, cash, remaining stock).
+## Stack
 
-This project was built with [Lovable](https://lovable.dev).
+TanStack Start + React, Tailwind, shadcn/ui, React Query, Supabase (Auth, Postgres + RLS,
+fonctions RPC, Edge Function `admin-users`).
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/131c1fa6-9ca2-48ad-9fb8-d18356ef0647).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Démarrage
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+cp .env.example .env   # renseigner l'URL et la clé anon/publishable Supabase
+bun run dev            # http://localhost:8080
 ```
+
+## Base de données
+
+Les migrations sont dans `supabase/migrations/` (à appliquer dans l'ordre, par exemple via
+Supabase → SQL Editor). La fonction `supabase/functions/admin-users` gère la création des
+comptes (clé service_role côté serveur uniquement). `supabase/seed.sql` contient des données
+de démonstration.
+
+## Vérifications
+
+```sh
+bun run build
+bun run typecheck
+bun run lint
+bun run test           # tests unitaires (Vitest)
+bun run test:e2e       # tests de bout en bout (Playwright) sur le projet Supabase
+```
+
+Les tests e2e nécessitent `SUPABASE_SERVICE_ROLE_KEY` dans `.env`. Ils créent leurs comptes
+et données de test (`@iceflow.test`, noms « TEST »/« E2E ») puis les suppriment ; pour retirer
+aussi les comptes de test : `bun scripts/cleanup-test-data.ts --accounts`.

@@ -65,8 +65,9 @@ function AdminLayout() {
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <Sidebar collapsible="icon">
-          <SidebarHeader className="p-3">
-            <Logo className="text-sidebar-foreground group-data-[collapsible=icon]:[&>span:last-child]:hidden" />
+          <SidebarHeader className="p-3 group-data-[collapsible=icon]:p-2">
+            {/* Collapsed sidebar: 32px logo (fits the 48px rail), text hidden */}
+            <Logo className="text-sidebar-foreground group-data-[collapsible=icon]:[&>img]:size-8 group-data-[collapsible=icon]:[&>span:last-child]:hidden" />
           </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>

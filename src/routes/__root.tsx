@@ -77,19 +77,21 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
+    // Default title "IceFlow"; every page sets "<Page> – IceFlow" through pageHead().
+    // Never add og:image or twitter:image here: every page without its own would inherit it.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "IceFlow – Gestion de distribution de glace" },
+      { title: "IceFlow" },
       {
         name: "description",
         content:
           "IceFlow : ventes, stock, tournées et encaissements pour la distribution de glaçons et glaces.",
       },
-      { name: "author", content: "Lovable" },
+      { name: "application-name", content: "IceFlow" },
+      { name: "apple-mobile-web-app-title", content: "IceFlow" },
+      { name: "theme-color", content: "#008ccc" },
+      { property: "og:site_name", content: "IceFlow" },
       { property: "og:title", content: "IceFlow" },
       {
         property: "og:description",
@@ -97,8 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "IceFlow : ventes, stock, tournées et encaissements pour la distribution de glaçons et glaces.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:card", content: "summary" },
     ],
     links: [
       {
@@ -110,7 +111,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      // Icons generated from public/logo.png
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "icon", href: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { rel: "icon", href: "/favicon-16x16.png", type: "image/png", sizes: "16x16" },
+      { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { rel: "icon", href: "/icon-512.png", type: "image/png", sizes: "512x512" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
+      { rel: "manifest", href: "/site.webmanifest" },
     ],
   }),
   shellComponent: RootShell,
