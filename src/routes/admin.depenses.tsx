@@ -1,50 +1,66 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { CrudPage } from "@/components/CrudPage";
 import { useDepenses } from "@/lib/queries";
-import { formatDA, type Depense } from "@/lib/types";
+import type { Depense } from "@/lib/types";
+import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/admin/depenses")({
-  head: pageHead("Dépenses", "Suivi des dépenses de l'entreprise."),
+  head: pageHead("depenses"),
   component: Page,
 });
 
+// Stored values stay in French (database); only their labels are translated
+const CATEGORIES = ["Carburant", "Énergie", "Maintenance", "Salaires", "Emballages", "Autre"];
+
 function Page() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { rows, save, remove } = useDepenses();
   const total = rows.reduce((a, d) => a + d.montant, 0);
   return (
     <CrudPage<Depense>
-      title="Dépenses"
-      subtitle={`Total : ${formatDA(total)}`}
-      addLabel="Nouvelle dépense"
+      title={t("depenses.title")}
+      subtitle={t("depenses.total", { amount: fmt.money(total) })}
+      addLabel={t("depenses.add")}
       rows={rows}
       onSave={save}
       onDelete={remove}
       columns={[
-        { key: "date", label: "Date", className: "whitespace-nowrap" },
+        {
+          key: "date",
+          label: t("common.date"),
+          className: "whitespace-nowrap",
+          render: (r) => (r.date ? fmt.date(r.date) : ""),
+        },
         {
           key: "libelle",
-          label: "Libellé",
+          label: t("depenses.label"),
           render: (r) => <span className="font-medium">{r.libelle}</span>,
         },
-        { key: "categorie", label: "Catégorie" },
+        {
+          key: "categorie",
+          label: t("common.category"),
+          render: (r) => t(`depenseCat.${r.categorie}`, { defaultValue: r.categorie }),
+        },
         {
           key: "montant",
-          label: "Montant",
-          className: "text-right whitespace-nowrap",
-          render: (r) => formatDA(r.montant),
+          label: t("common.amount"),
+          className: "text-end whitespace-nowrap",
+          render: (r) => fmt.money(r.montant),
         },
       ]}
       fields={[
-        { key: "date", label: "Date", type: "date" },
-        { key: "libelle", label: "Libellé" },
+        { key: "date", label: t("common.date"), type: "date" },
+        { key: "libelle", label: t("depenses.label") },
         {
           key: "categorie",
-          label: "Catégorie",
+          label: t("common.category"),
           type: "select",
-          options: ["Carburant", "Énergie", "Maintenance", "Salaires", "Emballages", "Autre"],
+          options: CATEGORIES.map((c) => ({ value: c, label: t(`depenseCat.${c}`) })),
         },
-        { key: "montant", label: "Montant (DA)", type: "number" },
+        { key: "montant", label: t("depenses.amountField"), type: "money" },
       ]}
     />
   );

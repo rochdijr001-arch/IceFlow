@@ -1,28 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { useProduits, useTourneeLivreur } from "@/lib/queries";
-import { formatDA } from "@/lib/types";
+import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/livreur/camion")({
-  head: pageHead("Mon camion", "Stock actuel du camion."),
+  head: pageHead("monCamion"),
   component: Page,
 });
 
 function Page() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { profile } = Route.useRouteContext();
   const { camion, isLoading } = useTourneeLivreur(profile.id);
   const { rows: produits } = useProduits();
-  if (isLoading) return <p className="text-muted-foreground">Chargement…</p>;
-  if (!camion) return <p className="text-muted-foreground">Aucun camion assigné.</p>;
+  if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
+  if (!camion) return <p className="text-muted-foreground">{t("livreur.noTruck")}</p>;
   const valeur = produits.reduce((a, p) => a + (camion.stock[p.id] ?? 0) * p.prix, 0);
   return (
     <div>
-      <h1 className="font-display text-2xl font-semibold">Mon camion</h1>
+      <h1 className="font-display text-2xl font-semibold">{t("livreur.monCamion")}</h1>
       <p className="mb-4 text-sm text-muted-foreground">{camion.nom}</p>
       <Card className="mb-4 bg-gradient-ice p-4 text-primary-foreground shadow-ice">
-        <span className="text-sm opacity-80">Valeur du stock</span>
-        <span className="font-display text-2xl font-semibold">{formatDA(valeur)}</span>
+        <span className="text-sm opacity-80">{t("livreur.stockValue")}</span>
+        <span className="font-display text-2xl font-semibold">{fmt.money(valeur)}</span>
       </Card>
       <div className="grid gap-2">
         {produits.map((p) => {
@@ -32,13 +35,13 @@ function Page() {
               <div className="min-w-0">
                 <div className="truncate font-medium">{p.nom}</div>
                 <div className="text-xs text-muted-foreground">
-                  {p.categorie} · {p.unite}
+                  {t(`categorie.${p.categorie}`, { defaultValue: p.categorie })} · {p.unite}
                 </div>
               </div>
               <span
                 className={`font-display text-xl font-semibold ${q === 0 ? "text-destructive" : ""}`}
               >
-                {q}
+                {fmt.number(q)}
               </span>
             </Card>
           );

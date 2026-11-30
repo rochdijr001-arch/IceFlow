@@ -2,6 +2,8 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "./supabase";
 import type { Profile, Role } from "./types";
+import i18n from "./i18n";
+import { syncLanguageAfterLogin } from "./language";
 
 export const profileQuery = (uid: string) =>
   queryOptions({
@@ -10,7 +12,8 @@ export const profileQuery = (uid: string) =>
     queryFn: async (): Promise<Profile | null> => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, nom, telephone, email, role, actif")
+        // "*" so the optional "langue" column never breaks login before its migration
+        .select("*")
         .eq("id", uid)
         .maybeSingle();
       if (error) throw new Error(error.message);
@@ -40,15 +43,16 @@ export async function signIn(qc: QueryClient, email: string, password: string): 
   if (error)
     throw new Error(
       error.message === "Invalid login credentials"
-        ? "Email ou mot de passe incorrect."
+        ? i18n.t("errors.badCredentials")
         : error.message,
     );
   const profile = await qc.fetchQuery(profileQuery(data.user.id));
   if (!profile || !profile.actif) {
     await supabase.auth.signOut();
     qc.clear();
-    throw new Error("Ce compte est désactivé. Contactez l'administrateur.");
+    throw new Error(i18n.t("errors.accountDisabled"));
   }
+  await syncLanguageAfterLogin(profile);
   return profile;
 }
 

@@ -1,19 +1,19 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { getCurrentProfile, homeFor, signIn } from "@/lib/auth";
+import { translateError } from "@/lib/errors";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/")({
-  head: pageHead(
-    "Connexion",
-    "Connectez-vous à IceFlow en tant qu'administrateur, chargeur ou livreur.",
-  ),
+  head: pageHead("login"),
   // The Supabase session lives in the browser, so auth-aware routes render client-side.
   ssr: false,
   beforeLoad: async ({ context }) => {
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Login() {
+  const { t } = useTranslation();
   const { queryClient } = Route.useRouteContext();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -36,7 +37,7 @@ function Login() {
       const profile = await signIn(queryClient, email.trim(), password);
       navigate({ to: homeFor(profile.role) });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Connexion impossible");
+      toast.error(err instanceof Error ? translateError(err) : t("login.failed"));
     } finally {
       setLoading(false);
     }
@@ -56,30 +57,30 @@ function Login() {
         </div>
         <div>
           <h2 className="font-display text-5xl font-semibold leading-tight">
-            La chaîne du froid,
+            {t("login.tagline1")}
             <br />
-            de l'usine au comptoir.
+            {t("login.tagline2")}
           </h2>
-          <p className="mt-4 max-w-md text-primary-foreground/80">
-            Stock, tournées, ventes et encaissements de vos glaçons et glaces, en temps réel.
-          </p>
+          <p className="mt-4 max-w-md text-primary-foreground/80">{t("login.pitch")}</p>
         </div>
-        <p className="text-sm text-primary-foreground/70">© 2026 IceFlow</p>
-        <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-primary-foreground/10 blur-2xl" />
+        <p className="text-sm text-primary-foreground/70">{t("login.copyright")}</p>
+        <div className="pointer-events-none absolute -end-24 -top-24 size-96 rounded-full bg-primary-foreground/10 blur-2xl" />
       </div>
-      <div className="flex items-center justify-center p-5">
+      <div className="flex flex-col items-center justify-center gap-4 p-5">
+        <div className="flex w-full max-w-md justify-end">
+          <LanguageSwitcher />
+        </div>
         <Card className="w-full max-w-md p-6 shadow-ice sm:p-8">
           <Logo className="mb-6" />
-          <h1 className="font-display text-2xl font-semibold">Connexion</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Connectez-vous pour accéder à votre espace.
-          </p>
+          <h1 className="font-display text-2xl font-semibold">{t("login.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("login.subtitle")}</p>
           <form onSubmit={submit} className="mt-6 grid gap-4">
             <div className="grid gap-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("common.email")}</Label>
               <Input
                 id="email"
                 type="email"
+                dir="ltr"
                 autoComplete="email"
                 required
                 value={email}
@@ -87,7 +88,7 @@ function Login() {
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="pwd">Mot de passe</Label>
+              <Label htmlFor="pwd">{t("common.password")}</Label>
               <Input
                 id="pwd"
                 type="password"
@@ -103,11 +104,9 @@ function Login() {
               className="mt-2 bg-gradient-ice shadow-ice"
               disabled={loading}
             >
-              {loading ? "Connexion…" : "Se connecter"}
+              {loading ? t("login.submitting") : t("login.submit")}
             </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              Votre compte est créé par l'administrateur.
-            </p>
+            <p className="text-center text-xs text-muted-foreground">{t("login.accountByAdmin")}</p>
           </form>
         </Card>
       </div>

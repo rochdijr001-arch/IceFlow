@@ -2,10 +2,9 @@
 // what each role sees); stock, sales, payments and closings go through the RPCs.
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { supabase } from "./supabase";
+import i18n from "./i18n";
 import { edgeFunctionErrorMessage } from "./edge-errors";
 import {
-  ROLE_LABELS,
-  roleFromLabel,
   type Bon,
   type Camion,
   type Cloture,
@@ -31,7 +30,7 @@ function unwrap<T = Row>(res: { data: T | null; error: { message: string } | nul
 /** For update/delete: RLS silently skips forbidden rows, so an empty result means "refused". */
 function ensureRows(
   res: { data: unknown[] | null; error: { message: string } | null },
-  message = "Action refusée.",
+  message = i18n.t("errors.actionRefused"),
 ) {
   const rows = unwrap(res);
   if (!rows || rows.length === 0) throw new Error(message);
@@ -376,15 +375,15 @@ export function useUtilisateurs() {
     nom: p.nom,
     email: p.email ?? "",
     password: "",
-    role: ROLE_LABELS[p.role],
+    role: p.role,
     telephone: p.telephone,
-    actif: p.actif ? "Oui" : "Non",
+    actif: p.actif ? "oui" : "non",
   }));
   const invalidate = () => qc.invalidateQueries({ queryKey: keys.profiles });
   const save = useMutation({
     mutationFn: async (u: Utilisateur) => {
-      const role = roleFromLabel(u.role);
-      const actif = u.actif !== "Non";
+      const role = u.role || "livreur";
+      const actif = u.actif !== "non";
       const res = (await invokeAdminUsers({
         action: u.id ? "update" : "create",
         id: u.id || undefined,
@@ -405,7 +404,7 @@ export function useUtilisateurs() {
             .update({ nom: u.nom, telephone: u.telephone, role, actif })
             .eq("id", res.id)
             .select("id"),
-          "Compte créé, mais le profil n'a pas pu être mis à jour.",
+          i18n.t("errors.profileUpdateFailed"),
         );
       }
       return res;

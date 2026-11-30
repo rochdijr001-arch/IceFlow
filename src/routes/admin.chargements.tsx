@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Plus, Check, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -30,14 +31,17 @@ import {
   useRejeterChargement,
 } from "@/lib/queries";
 import { todayISO } from "@/lib/types";
+import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/admin/chargements")({
-  head: pageHead("Chargements", "Bons de chargement et validation des écarts."),
+  head: pageHead("chargements"),
   component: Page,
 });
 
 function Page() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { bons } = useBons();
   const { camions } = useCamions();
   const { rows: produits } = useProduits();
@@ -56,18 +60,18 @@ function Page() {
       .filter(([, q]) => q > 0)
       .map(([produitId, prevu]) => ({ produitId, prevu }));
     if (!camionId) {
-      toast.error("Choisissez un camion");
+      toast.error(t("chargements.toastChooseTruck"));
       return;
     }
     if (!lignes.length) {
-      toast.error("Indiquez au moins une quantité prévue");
+      toast.error(t("chargements.toastNeedQty"));
       return;
     }
     creer.mutate(
       { camionId, date, lignes },
       {
         onSuccess: (b) => {
-          toast.success(`Bon ${b.numero} créé`);
+          toast.success(t("chargements.toastCreated", { numero: b.numero }));
           setOpen(false);
           setPrevus({});
           setCamionId("");
@@ -79,18 +83,18 @@ function Page() {
   return (
     <div>
       <PageHeader
-        title="Chargements"
-        subtitle="Bons de chargement des camions"
+        title={t("chargements.title")}
+        subtitle={t("chargements.subtitle")}
         action={
           <Button onClick={() => setOpen(true)}>
             <Plus className="size-4" />
-            <span className="hidden sm:inline">Nouveau bon</span>
+            <span className="hidden sm:inline">{t("chargements.add")}</span>
           </Button>
         }
       />
       <div className="grid gap-4">
         {bons.length === 0 && (
-          <p className="text-sm text-muted-foreground">Aucun bon de chargement.</p>
+          <p className="text-sm text-muted-foreground">{t("chargements.empty")}</p>
         )}
         {bons.map((bon) => (
           <Card key={bon.id} className="gap-3 p-4 sm:p-5" data-testid={`bon-${bon.numero}`}>
@@ -99,16 +103,16 @@ function Page() {
                 <div className="font-display text-lg font-semibold">{bon.numero}</div>
                 <div className="truncate text-sm text-muted-foreground">
                   {camions.find((c) => c.id === bon.camionId)?.nom} ·{" "}
-                  {bon.livreur || "Sans livreur"} · {bon.date}
+                  {bon.livreur || t("common.noDriver")} · {fmt.date(bon.date)}
                 </div>
               </div>
               <StatusBadge value={bon.statut} />
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_4rem_4rem_3.5rem] gap-x-2 gap-y-1 text-sm">
-              <span className="text-xs text-muted-foreground">Produit</span>
-              <span className="text-right text-xs text-muted-foreground">Prévu</span>
-              <span className="text-right text-xs text-muted-foreground">Chargé</span>
-              <span className="text-right text-xs text-muted-foreground">Écart</span>
+              <span className="text-xs text-muted-foreground">{t("common.product")}</span>
+              <span className="text-end text-xs text-muted-foreground">{t("common.planned")}</span>
+              <span className="text-end text-xs text-muted-foreground">{t("common.loaded")}</span>
+              <span className="text-end text-xs text-muted-foreground">{t("common.gap")}</span>
               {bon.lignes.map((l) => {
                 const charge = bon.statut === "À charger" ? null : l.charge;
                 const diff = charge === null ? 0 : charge - l.prevu;
@@ -116,15 +120,16 @@ function Page() {
                   <span key={`${l.produitId}-n`} className="min-w-0 truncate font-medium">
                     {prod(l.produitId)?.nom}
                   </span>,
-                  <span key={`${l.produitId}-p`} className="text-right">
+                  <span key={`${l.produitId}-p`} className="text-end">
                     {l.prevu}
                   </span>,
-                  <span key={`${l.produitId}-c`} className="text-right">
-                    {charge ?? "—"}
+                  <span key={`${l.produitId}-c`} className="text-end">
+                    {charge ?? t("common.dash")}
                   </span>,
                   <span
                     key={`${l.produitId}-d`}
-                    className={`text-right font-semibold ${diff !== 0 ? "text-destructive" : "text-muted-foreground"}`}
+                    dir="ltr"
+                    className={`text-end font-semibold ${diff !== 0 ? "text-destructive" : "text-muted-foreground"}`}
                   >
                     {charge === null ? "" : diff > 0 ? `+${diff}` : diff}
                   </span>,
@@ -133,13 +138,10 @@ function Page() {
             </div>
             {bon.statut === "Écart" && (
               <div className="grid gap-2 border-t pt-3">
-                <p className="text-sm text-destructive">
-                  Écart déclaré par le chargeur : aucun stock n'a bougé. Approuvez pour charger les
-                  quantités réelles, ou renvoyez le bon.
-                </p>
+                <p className="text-sm text-destructive">{t("chargements.gapPending")}</p>
                 <Input
-                  placeholder="Motif du renvoi (facultatif)"
-                  aria-label={`Motif ${bon.numero}`}
+                  placeholder={t("chargements.reasonPlaceholder")}
+                  aria-label={t("chargements.reasonFor", { numero: bon.numero })}
                   value={motifs[bon.id] ?? ""}
                   onChange={(e) => setMotifs({ ...motifs, [bon.id]: e.target.value })}
                 />
@@ -150,23 +152,27 @@ function Page() {
                     onClick={() =>
                       rejeter.mutate(
                         { bonId: bon.id, motif: motifs[bon.id] ?? "" },
-                        { onSuccess: () => toast.success(`Bon ${bon.numero} renvoyé au chargeur`) },
+                        {
+                          onSuccess: () =>
+                            toast.success(t("chargements.toastSentBack", { numero: bon.numero })),
+                        },
                       )
                     }
                   >
-                    <Undo2 className="size-4" />
-                    Renvoyer au chargeur
+                    <Undo2 className="size-4 rtl:-scale-x-100" />
+                    {t("chargements.sendBack")}
                   </Button>
                   <Button
                     disabled={approuver.isPending}
                     onClick={() =>
                       approuver.mutate(bon.id, {
-                        onSuccess: () => toast.success(`Écart du bon ${bon.numero} approuvé`),
+                        onSuccess: () =>
+                          toast.success(t("chargements.toastApproved", { numero: bon.numero })),
                       })
                     }
                   >
                     <Check className="size-4" />
-                    Approuver l'écart
+                    {t("chargements.approve")}
                   </Button>
                 </div>
               </div>
@@ -177,14 +183,14 @@ function Page() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nouveau bon de chargement</DialogTitle>
+            <DialogTitle>{t("chargements.newTitle")}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-1.5">
-              <Label htmlFor="camion">Camion</Label>
+              <Label htmlFor="camion">{t("common.truck")}</Label>
               <Select value={camionId} onValueChange={setCamionId}>
                 <SelectTrigger id="camion">
-                  <SelectValue placeholder="Choisir…" />
+                  <SelectValue placeholder={t("common.choose")} />
                 </SelectTrigger>
                 <SelectContent>
                   {camions.map((c) => (
@@ -196,18 +202,20 @@ function Page() {
               </Select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="date">Date</Label>
+              <Label htmlFor="date">{t("common.date")}</Label>
               <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
             {produits.map((p) => (
               <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-2">
-                <Label htmlFor={`prevu-${p.id}`}>Prévu · {p.nom}</Label>
+                <Label htmlFor={`prevu-${p.id}`}>
+                  {t("chargements.plannedFor", { produit: p.nom })}
+                </Label>
                 <Input
                   id={`prevu-${p.id}`}
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  className="text-right"
+                  className="text-end"
                   value={prevus[p.id] || ""}
                   onChange={(e) =>
                     setPrevus({ ...prevus, [p.id]: Math.max(0, Number(e.target.value)) })
@@ -218,10 +226,10 @@ function Page() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
-              Annuler
+              {t("common.cancel")}
             </Button>
             <Button onClick={submit} disabled={creer.isPending}>
-              Créer le bon
+              {t("chargements.create")}
             </Button>
           </DialogFooter>
         </DialogContent>

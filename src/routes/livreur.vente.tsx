@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Minus, Plus, Snowflake } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -28,11 +29,11 @@ import {
   useTourneeLivreur,
   type VenteResult,
 } from "@/lib/queries";
-import { formatDA, formatDateFR } from "@/lib/types";
+import { round3, useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/livreur/vente")({
-  head: pageHead("Nouvelle vente", "Enregistrer une vente à un point de vente."),
+  head: pageHead("vente"),
   component: Page,
 });
 
@@ -42,8 +43,10 @@ type Recu = VenteResult & {
 };
 
 function Page() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { profile } = Route.useRouteContext();
-  const { tournee: t, camion, isLoading } = useTourneeLivreur(profile.id);
+  const { tournee: tr, camion, isLoading } = useTourneeLivreur(profile.id);
   const { rows: produits } = useProduits();
   const { rows: pointsDeVente } = usePointsDeVente();
   const vente = useEnregistrerVente();
@@ -54,39 +57,41 @@ function Page() {
   const [recu, setRecu] = useState<Recu | null>(null);
   // Same id for every retry of one sale: the server ignores duplicates (flaky mobile network).
   const [venteId, setVenteId] = useState(() => crypto.randomUUID());
-  if (isLoading) return <p className="text-muted-foreground">Chargement…</p>;
-  if (!t || !camion) return <p className="text-muted-foreground">Aucune tournée active.</p>;
-  if (t.statut === "Terminée")
+  if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
+  if (!tr || !camion)
+    return <p className="text-muted-foreground">{t("livreur.noActiveTournee")}</p>;
+  if (tr.statut === "Terminée")
     return (
       <p className="text-muted-foreground">
-        Tournée clôturée.{" "}
+        {t("vente.closed")}{" "}
         <Link to="/livreur/cloture" className="text-primary underline">
-          Voir le résumé
+          {t("vente.seeSummary")}
         </Link>
       </p>
     );
 
-  const total = produits.reduce((a, p) => a + (qtes[p.id] ?? 0) * p.prix, 0);
-  const encaisse = cash === "" ? total : Number(cash);
+  // Amounts in dinars, rounded to the millime
+  const total = round3(produits.reduce((a, p) => a + (qtes[p.id] ?? 0) * p.prix, 0));
+  const encaisse = cash === "" ? total : round3(Number(cash));
   const change = (id: string, d: number) =>
     setQtes((q) => ({
       ...q,
       [id]: Math.min(camion.stock[id] ?? 0, Math.max(0, (q[id] ?? 0) + d)),
     }));
-  const pdvs = t.pdvIds.map((id) => pointsDeVente.find((p) => p.id === id)).filter((p) => !!p);
-
+  const pdvs = tr.pdvIds.map((id) => pointsDeVente.find((p) => p.id === id)).filter((p) => !!p);
   // No products + cash entered = collecting an old debt on this tournée
   const encaissementSeul = total === 0 && Number(cash) > 0;
   const pending = vente.isPending || paiement.isPending;
+
   const valider = () => {
     if (!pdvId) {
-      toast.error("Choisissez un point de vente");
+      toast.error(t("vente.toastChoosePdv"));
       return;
     }
     if (encaissementSeul) {
-      const montant = Number(cash);
+      const montant = round3(Number(cash));
       paiement.mutate(
-        { pdvId, montant, tourneeId: t.id },
+        { pdvId, montant, tourneeId: tr.id },
         {
           onSuccess: (p) => {
             setRecu({
@@ -106,14 +111,14 @@ function Page() {
       return;
     }
     if (total === 0) {
-      toast.error("Ajoutez au moins un produit, ou saisissez un montant pour encaisser une dette");
+      toast.error(t("vente.toastNeedProduct"));
       return;
     }
     const lignes = produits
       .filter((p) => (qtes[p.id] ?? 0) > 0)
       .map((p) => ({ produitId: p.id, qte: qtes[p.id] ?? 0, prix: p.prix }));
     vente.mutate(
-      { venteId, tourneeId: t.id, pdvId, lignes, encaisse },
+      { venteId, tourneeId: tr.id, pdvId, lignes, encaisse },
       {
         onSuccess: (r) => {
           setRecu({ ...r, pdvId, lignes });
@@ -128,12 +133,12 @@ function Page() {
 
   return (
     <div className="pb-36">
-      <h1 className="mb-4 font-display text-2xl font-semibold">Nouvelle vente</h1>
+      <h1 className="mb-4 font-display text-2xl font-semibold">{t("vente.title")}</h1>
       <div className="mb-4 grid gap-1.5">
-        <Label htmlFor="pdv">Point de vente</Label>
+        <Label htmlFor="pdv">{t("vente.pdv")}</Label>
         <Select value={pdvId} onValueChange={setPdvId}>
           <SelectTrigger id="pdv" className="h-11 bg-card">
-            <SelectValue placeholder="Choisir un point de vente" />
+            <SelectValue placeholder={t("vente.choosePdv")} />
           </SelectTrigger>
           <SelectContent>
             {pdvs.map((p) => (
@@ -153,15 +158,16 @@ function Page() {
               <div className="min-w-0">
                 <div className="truncate font-medium">{p.nom}</div>
                 <div className="text-xs text-muted-foreground">
-                  {formatDA(p.prix)} · dispo {dispo}
+                  {fmt.money(p.prix)} · {t("vente.available", { n: dispo })}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              {/* − 0 + stays in this order in both languages, like a numeric keypad */}
+              <div className="flex items-center gap-2" dir="ltr">
                 <Button
                   size="icon"
                   variant="outline"
                   className="size-10 rounded-full"
-                  aria-label={`Moins ${p.nom}`}
+                  aria-label={t("vente.minus", { produit: p.nom })}
                   onClick={() => change(p.id, -1)}
                   disabled={q === 0}
                 >
@@ -171,7 +177,7 @@ function Page() {
                 <Button
                   size="icon"
                   className="size-10 rounded-full"
-                  aria-label={`Plus ${p.nom}`}
+                  aria-label={t("vente.plus", { produit: p.nom })}
                   onClick={() => change(p.id, 1)}
                   disabled={q >= dispo}
                 >
@@ -186,19 +192,20 @@ function Page() {
         <div className="mx-auto grid max-w-lg gap-3">
           <div className="grid grid-cols-2 items-end gap-3">
             <div>
-              <div className="text-xs text-muted-foreground">Total</div>
+              <div className="text-xs text-muted-foreground">{t("common.total")}</div>
               <div className="font-display text-2xl font-semibold text-primary" data-testid="total">
-                {formatDA(total)}
+                {fmt.money(total)}
               </div>
             </div>
             <div className="grid gap-1">
               <Label htmlFor="cash" className="text-xs">
-                Montant encaissé (DA)
+                {t("vente.cashReceived")}
               </Label>
               <Input
                 id="cash"
                 type="number"
-                inputMode="numeric"
+                step="0.001"
+                inputMode="decimal"
                 placeholder={String(total)}
                 value={cash}
                 onChange={(e) => setCash(e.target.value)}
@@ -207,7 +214,7 @@ function Page() {
           </div>
           {encaisse < total && (
             <p className="text-xs text-destructive">
-              Reste à crédit : {formatDA(total - encaisse)}
+              {t("vente.remainingCredit", { amount: fmt.money(total - encaisse) })}
             </p>
           )}
           <Button
@@ -217,10 +224,10 @@ function Page() {
             disabled={pending}
           >
             {pending
-              ? "Enregistrement…"
+              ? t("common.saving")
               : encaissementSeul
-                ? "Encaisser la dette"
-                : "Valider la vente"}
+                ? t("vente.collectDebt")
+                : t("vente.validate")}
           </Button>
         </div>
       </div>
@@ -229,16 +236,18 @@ function Page() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Snowflake className="size-5 text-primary" />
-              {recu && recu.lignes.length === 0 ? "Reçu d'encaissement" : "Reçu de vente"}
+              {recu && recu.lignes.length === 0
+                ? t("vente.receiptPayment")
+                : t("vente.receiptSale")}
             </DialogTitle>
           </DialogHeader>
           {recu && (
-            <div className="grid gap-2 font-mono text-sm">
+            <div className="grid gap-2 text-sm tabular-nums">
               <div className="text-muted-foreground">
-                {recu.numero ? `N° ${recu.numero} · ` : ""}
-                {formatDateFR(recu.date)}
+                {recu.numero ? `${t("vente.receiptNumber", { numero: recu.numero })} · ` : ""}
+                {fmt.date(recu.date)}
               </div>
-              <div className="font-sans font-medium">
+              <div className="font-medium">
                 {pointsDeVente.find((p) => p.id === recu.pdvId)?.nom}
               </div>
               {recu.lignes.length > 0 && (
@@ -248,35 +257,35 @@ function Page() {
                       <span className="truncate">
                         {l.qte} × {produits.find((p) => p.id === l.produitId)?.nom}
                       </span>
-                      <span className="whitespace-nowrap">{formatDA(l.qte * l.prix)}</span>
+                      <span className="whitespace-nowrap">{fmt.money(l.qte * l.prix)}</span>
                     </div>
                   ))}
                 </div>
               )}
               <div className="flex justify-between font-semibold">
-                <span>Total</span>
-                <span>{formatDA(recu.total)}</span>
+                <span>{t("common.total")}</span>
+                <span>{fmt.money(recu.total)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Encaissé</span>
-                <span>{formatDA(recu.encaisse)}</span>
+                <span>{t("vente.received")}</span>
+                <span>{fmt.money(recu.encaisse)}</span>
               </div>
               {recu.total > recu.encaisse && (
                 <div className="flex justify-between text-destructive">
-                  <span>À crédit</span>
-                  <span>{formatDA(recu.total - recu.encaisse)}</span>
+                  <span>{t("vente.onCredit")}</span>
+                  <span>{fmt.money(recu.total - recu.encaisse)}</span>
                 </div>
               )}
               {recu.encaisse > recu.total && (
                 <div className="flex justify-between">
-                  <span>Déduit de la dette</span>
-                  <span>{formatDA(recu.encaisse - recu.total)}</span>
+                  <span>{t("vente.deductedFromDebt")}</span>
+                  <span>{fmt.money(recu.encaisse - recu.total)}</span>
                 </div>
               )}
             </div>
           )}
           <DialogFooter>
-            <Button onClick={() => setRecu(null)}>Fermer</Button>
+            <Button onClick={() => setRecu(null)}>{t("common.close")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

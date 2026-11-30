@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useRouterState, useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
   Store,
@@ -28,32 +29,34 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Logo } from "@/components/Logo";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { pageHead } from "@/lib/head";
 import { requireRole, signOut } from "@/lib/auth";
 
 export const Route = createFileRoute("/admin")({
-  head: pageHead("Administration", "Espace administrateur IceFlow."),
+  head: pageHead("admin"),
   ssr: false,
   beforeLoad: async ({ context }) => ({ profile: await requireRole(context.queryClient, "admin") }),
   component: AdminLayout,
 });
 
 const items = [
-  { title: "Tableau de bord", url: "/admin", icon: LayoutDashboard },
-  { title: "Points de vente", url: "/admin/points-de-vente", icon: Store },
-  { title: "Produits", url: "/admin/produits", icon: Package },
-  { title: "Stock", url: "/admin/stock", icon: Warehouse },
-  { title: "Camions", url: "/admin/camions", icon: Truck },
-  { title: "Chargements", url: "/admin/chargements", icon: ClipboardList },
-  { title: "Tournées", url: "/admin/tournees", icon: RouteIcon },
-  { title: "Clôtures", url: "/admin/clotures", icon: ClipboardCheck },
-  { title: "Dettes clients", url: "/admin/dettes", icon: HandCoins },
-  { title: "Dépenses", url: "/admin/depenses", icon: Receipt },
-  { title: "Fournisseurs", url: "/admin/fournisseurs", icon: Factory },
-  { title: "Utilisateurs", url: "/admin/utilisateurs", icon: Users },
+  { key: "dashboard", url: "/admin", icon: LayoutDashboard },
+  { key: "pdv", url: "/admin/points-de-vente", icon: Store },
+  { key: "produits", url: "/admin/produits", icon: Package },
+  { key: "stock", url: "/admin/stock", icon: Warehouse },
+  { key: "camions", url: "/admin/camions", icon: Truck },
+  { key: "chargements", url: "/admin/chargements", icon: ClipboardList },
+  { key: "tournees", url: "/admin/tournees", icon: RouteIcon },
+  { key: "clotures", url: "/admin/clotures", icon: ClipboardCheck },
+  { key: "dettes", url: "/admin/dettes", icon: HandCoins },
+  { key: "depenses", url: "/admin/depenses", icon: Receipt },
+  { key: "fournisseurs", url: "/admin/fournisseurs", icon: Factory },
+  { key: "utilisateurs", url: "/admin/utilisateurs", icon: Users },
 ] as const;
 
 function AdminLayout() {
+  const { t, i18n } = useTranslation();
   const path = useRouterState({ select: (r) => r.location.pathname });
   const navigate = useNavigate();
   const { queryClient } = Route.useRouteContext();
@@ -64,7 +67,8 @@ function AdminLayout() {
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
-        <Sidebar collapsible="icon">
+        {/* The sidebar sits at the reading start: left in French, right in Arabic */}
+        <Sidebar collapsible="icon" side={i18n.dir() === "rtl" ? "right" : "left"}>
           <SidebarHeader className="p-3 group-data-[collapsible=icon]:p-2">
             {/* Collapsed sidebar: 32px logo (fits the 48px rail), text hidden */}
             <Logo className="text-sidebar-foreground group-data-[collapsible=icon]:[&>img]:size-8 group-data-[collapsible=icon]:[&>span:last-child]:hidden" />
@@ -78,11 +82,11 @@ function AdminLayout() {
                       <SidebarMenuButton
                         asChild
                         isActive={path === i.url || (i.url !== "/admin" && path.startsWith(i.url))}
-                        tooltip={i.title}
+                        tooltip={t(`nav.${i.key}`)}
                       >
                         <Link to={i.url}>
                           <i.icon />
-                          <span>{i.title}</span>
+                          <span>{t(`nav.${i.key}`)}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -94,9 +98,9 @@ function AdminLayout() {
           <SidebarFooter>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton onClick={logout} tooltip="Déconnexion">
-                  <LogOut />
-                  <span>Déconnexion</span>
+                <SidebarMenuButton onClick={logout} tooltip={t("common.logout")}>
+                  <LogOut className="rtl:-scale-x-100" />
+                  <span>{t("common.logout")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -105,7 +109,8 @@ function AdminLayout() {
         <div className="flex min-w-0 flex-1 flex-col bg-gradient-frost">
           <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background/80 px-3 backdrop-blur">
             <SidebarTrigger />
-            <span className="text-sm text-muted-foreground">Espace administrateur</span>
+            <span className="text-sm text-muted-foreground">{t("nav.adminSpace")}</span>
+            <LanguageSwitcher className="ms-auto" />
           </header>
           <main className="flex-1 p-4 sm:p-6 lg:p-8">
             <Outlet />

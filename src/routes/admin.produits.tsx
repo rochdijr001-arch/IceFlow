@@ -1,52 +1,64 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { CrudPage } from "@/components/CrudPage";
 import { useProduits } from "@/lib/queries";
-import { formatDA, type Produit } from "@/lib/types";
+import type { Produit } from "@/lib/types";
+import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/admin/produits")({
-  head: pageHead("Produits", "Catalogue de glaçons et glaces."),
+  head: pageHead("produits"),
   component: Page,
 });
 
+// Stored values stay in French (database); only their labels are translated
+const CATEGORIES = ["Glaçons", "Glaces"] as const;
+
 function Page() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { rows, save, remove } = useProduits();
   return (
     <CrudPage<Produit>
-      title="Produits"
-      subtitle="Glaçons et glaces"
-      addLabel="Nouveau produit"
+      title={t("produits.title")}
+      subtitle={t("produits.subtitle")}
+      addLabel={t("produits.add")}
       rows={rows}
       onSave={save}
       onDelete={remove}
       columns={[
         {
           key: "nom",
-          label: "Produit",
+          label: t("common.product"),
           render: (r) => <span className="font-medium">{r.nom}</span>,
         },
         {
           key: "categorie",
-          label: "Catégorie",
+          label: t("common.category"),
           render: (r) => (
             <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
-              {r.categorie}
+              {t(`categorie.${r.categorie}`, { defaultValue: r.categorie })}
             </span>
           ),
         },
-        { key: "unite", label: "Unité" },
+        { key: "unite", label: t("produits.unit") },
         {
           key: "prix",
-          label: "Prix",
-          className: "text-right whitespace-nowrap",
-          render: (r) => formatDA(r.prix),
+          label: t("produits.price"),
+          className: "text-end whitespace-nowrap",
+          render: (r) => fmt.money(r.prix),
         },
       ]}
       fields={[
-        { key: "nom", label: "Nom" },
-        { key: "categorie", label: "Catégorie", type: "select", options: ["Glaçons", "Glaces"] },
-        { key: "unite", label: "Unité" },
-        { key: "prix", label: "Prix (DA)", type: "number" },
+        { key: "nom", label: t("common.name") },
+        {
+          key: "categorie",
+          label: t("common.category"),
+          type: "select",
+          options: CATEGORIES.map((c) => ({ value: c, label: t(`categorie.${c}`) })),
+        },
+        { key: "unite", label: t("produits.unit") },
+        { key: "prix", label: t("produits.priceField"), type: "money" },
       ]}
     />
   );

@@ -1,38 +1,42 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { MapPin, Phone, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/CrudPage";
 import { usePointsDeVente, useTourneeLivreur, useVentes } from "@/lib/queries";
+import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/livreur/")({
-  head: pageHead("Ma tournée", "Points de vente à livrer aujourd'hui."),
+  head: pageHead("maTournee"),
   component: Page,
 });
 
 function Page() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
   const { profile } = Route.useRouteContext();
-  const { tournee: t, camion, isLoading } = useTourneeLivreur(profile.id);
+  const { tournee: tr, camion, isLoading } = useTourneeLivreur(profile.id);
   const { rows: pointsDeVente } = usePointsDeVente();
-  const { ventes } = useVentes({ tourneeId: t?.id });
-  if (isLoading) return <p className="text-muted-foreground">Chargement…</p>;
-  if (!t) return <p className="text-muted-foreground">Aucune tournée assignée aujourd'hui.</p>;
+  const { ventes } = useVentes({ tourneeId: tr?.id });
+  if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
+  if (!tr) return <p className="text-muted-foreground">{t("livreur.noTourneeToday")}</p>;
   const visited = new Set(ventes.map((v) => v.pdvId));
   return (
     <div>
       <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold">Ma tournée</h1>
+          <h1 className="font-display text-2xl font-semibold">{t("livreur.maTournee")}</h1>
           <p className="truncate text-sm text-muted-foreground">{camion?.nom}</p>
         </div>
-        <StatusBadge value={t.statut} />
+        <StatusBadge value={tr.statut} />
       </div>
       <p className="mb-3 text-sm">
-        {visited.size} / {t.pdvIds.length} points visités
+        {t("livreur.visited", { visited: visited.size, total: tr.pdvIds.length })}
       </p>
       <div className="grid gap-3">
-        {t.pdvIds.map((id, i) => {
+        {tr.pdvIds.map((id, i) => {
           const p = pointsDeVente.find((x) => x.id === id);
           if (!p) return null;
           const done = visited.has(id);
@@ -53,7 +57,7 @@ function Page() {
                 </div>
                 <a
                   href={`tel:${p.telephone.replace(/\s/g, "")}`}
-                  aria-label={`Appeler ${p.nom}`}
+                  aria-label={t("livreur.call", { nom: p.nom })}
                   className="rounded-full p-2 text-primary hover:bg-accent"
                 >
                   <Phone className="size-4" />
@@ -61,7 +65,7 @@ function Page() {
               </div>
               {p.solde > 0 && (
                 <p className="text-xs text-destructive">
-                  Solde dû : {new Intl.NumberFormat("fr-FR").format(p.solde)} DA
+                  {t("livreur.balanceDue", { amount: fmt.money(p.solde) })}
                 </p>
               )}
             </Card>
@@ -69,7 +73,7 @@ function Page() {
         })}
       </div>
       <Button asChild size="lg" className="mt-5 w-full bg-gradient-ice shadow-ice">
-        <Link to="/livreur/vente">Nouvelle vente</Link>
+        <Link to="/livreur/vente">{t("livreur.newSale")}</Link>
       </Button>
     </div>
   );

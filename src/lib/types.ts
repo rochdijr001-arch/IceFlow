@@ -8,6 +8,7 @@ export type Profile = {
   email: string | null;
   role: Role;
   actif: boolean;
+  langue?: "fr" | "ar" | null; // absent until migration 20261202090000 is applied
 };
 export type PointDeVente = {
   id: string;
@@ -54,15 +55,14 @@ export type Fournisseur = {
   telephone: string;
   produit: string;
 };
-export type RoleLabel = "Administrateur" | "Chargeur" | "Livreur";
 export type Utilisateur = {
   id: string;
   nom: string;
   email: string;
   password: string;
-  role: RoleLabel;
+  role: Role;
   telephone: string;
-  actif: "Oui" | "Non";
+  actif: "oui" | "non";
 };
 export type LigneBon = { produitId: string; prevu: number; charge: number };
 export type BonStatut = "À charger" | "Validé" | "Écart" | "Annulé";
@@ -96,15 +96,5 @@ export type Cloture = {
   statut: string;
 };
 
-export const ROLE_LABELS: Record<Role, RoleLabel> = {
-  admin: "Administrateur",
-  chargeur: "Chargeur",
-  livreur: "Livreur",
-};
-export const roleFromLabel = (l: string): Role =>
-  l === "Administrateur" ? "admin" : l === "Chargeur" ? "chargeur" : "livreur";
-
-export const formatDA = (n: number) => `${new Intl.NumberFormat("fr-FR").format(Math.round(n))} DA`;
-/** Local date as YYYY-MM-DD. */
+/** Local date as YYYY-MM-DD (for date inputs and day comparisons, not for display). */
 export const todayISO = (d = new Date()) => d.toLocaleDateString("sv-SE");
-export const formatDateFR = (iso: string) => new Date(iso).toLocaleDateString("fr-FR");

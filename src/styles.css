@@ -120,8 +120,18 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-primary-glow: var(--primary-glow);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--app-font-sans);
+  --font-display: var(--app-font-display);
+}
+
+/* Latin fonts by default; Cairo (Arabic + Latin glyphs) when the page is in Arabic */
+:root {
+  --app-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --app-font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+}
+html[lang="ar"] {
+  --app-font-sans: "Cairo", "Noto Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --app-font-display: "Cairo", "Noto Sans Arabic", "Outfit", ui-sans-serif, system-ui, sans-serif;
 }
 
 @utility bg-gradient-ice { background-image: var(--gradient-ice); }

@@ -106,7 +106,7 @@ test.describe.serial("Chargement : admin → chargeur → stock", () => {
     await login(ch, acc("chargeur"), "/chargeur");
     const card = ch.getByTestId(`bon-${bon.numero}`);
     await card.getByLabel(`Chargé ${A}`).fill("18");
-    await expect(card).toContainText("1 écart(s) détecté(s)");
+    await expect(card).toContainText("Écarts détectés : 1");
     await card.getByRole("button", { name: "Valider le chargement" }).click();
     await expect(card).toContainText("en attente de validation par l'administrateur");
     await ctx.close();

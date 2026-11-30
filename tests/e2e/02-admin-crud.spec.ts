@@ -48,7 +48,7 @@ test.describe("Admin : gestion des référentiels", () => {
         Responsable: "Resp E2E",
         Téléphone: "0550 11 22 33",
         Adresse: "Oran",
-        "Solde (DA)": "0",
+        "Solde (DT)": "0",
       },
     });
     await expect(row(page, nom)).toBeVisible();
@@ -79,11 +79,11 @@ test.describe("Admin : gestion des référentiels", () => {
     const nom = `E2E Produit ${RUN}`;
     await page.getByRole("link", { name: "Produits" }).click();
     await create(page, "Nouveau produit", {
-      text: { Nom: nom, Unité: "sac", "Prix (DA)": "99" },
+      text: { Nom: nom, Unité: "sac", "Prix (DT)": "99" },
       select: { Catégorie: "Glaces" },
     });
     await expect(row(page, nom)).toBeVisible();
-    await edit(page, nom, { text: { "Prix (DA)": "120" } });
+    await edit(page, nom, { text: { "Prix (DT)": "120" } });
     const p = await byName("produits", nom);
     expect(Number(p["prix"])).toBe(120);
     expect(p["categorie"]).toBe("Glaces");
@@ -122,11 +122,11 @@ test.describe("Admin : gestion des référentiels", () => {
     const libelle = `E2E Dépense ${RUN}`;
     await page.getByRole("link", { name: "Dépenses" }).click();
     await create(page, "Nouvelle dépense", {
-      text: { Date: "2026-11-30", Libellé: libelle, "Montant (DA)": "4500" },
+      text: { Date: "2026-11-30", Libellé: libelle, "Montant (DT)": "4500" },
       select: { Catégorie: "Carburant" },
     });
     await expect(row(page, libelle)).toBeVisible();
-    await edit(page, libelle, { text: { "Montant (DA)": "5200" } });
+    await edit(page, libelle, { text: { "Montant (DT)": "5200" } });
     const d = await one<Record<string, unknown>>(
       db.from("depenses").select("*").eq("libelle", libelle).single(),
     );
@@ -164,7 +164,7 @@ test.describe("Admin : gestion des référentiels", () => {
       text: { Date: "2026-11-29", "Points de vente (séparés par des virgules)": "TEST Client 3" },
     };
     await create(page, "Nouvelle tournée", tournee);
-    const r = row(page, "2026-11-29");
+    const r = row(page, "29/11/2026");
     await expect(r).toContainText("TEST Client 3");
     const t1 = await one<{ id: string }>(
       db
@@ -174,7 +174,7 @@ test.describe("Admin : gestion des référentiels", () => {
         .eq("livreur_id", await userId(acc("livreur3").email))
         .single(),
     );
-    await remove(page, "2026-11-29");
+    await remove(page, "29/11/2026");
     const { count } = await db
       .from("tournees")
       .select("id", { count: "exact", head: true })
@@ -194,7 +194,7 @@ test.describe("Admin : gestion des référentiels", () => {
         .eq("livreur_id", await userId(acc("livreur3").email))
         .single(),
     );
-    await remove(page, "2026-11-28");
+    await remove(page, "28/11/2026");
     expect(
       (
         await one<{ archived: boolean }>(

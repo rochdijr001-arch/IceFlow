@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,13 +28,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+/** A select option: the stored value, and its label in the active language. */
+export type Option = string | { value: string; label: string };
 export type Field = {
   key: string;
   label: string;
-  type?: "text" | "number" | "date" | "select" | "email" | "password";
-  options?: string[];
+  type?: "text" | "number" | "money" | "date" | "select" | "email" | "password";
+  options?: Option[];
   placeholder?: string;
 };
+const optValue = (o: Option) => (typeof o === "string" ? o : o.value);
+const optLabel = (o: Option) => (typeof o === "string" ? o : o.label);
+const isNumeric = (f: Field) => f.type === "number" || f.type === "money";
 export type Column<T> = {
   key: string;
   label: string;
@@ -73,7 +79,7 @@ export function CrudPage<T extends Row>({
   fields,
   onSave,
   onDelete,
-  addLabel = "Ajouter",
+  addLabel,
   extra,
 }: {
   title: string;
@@ -86,7 +92,9 @@ export function CrudPage<T extends Row>({
   addLabel?: string;
   extra?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
+  const addText = addLabel ?? t("common.add");
   const [saving, setSaving] = useState(false);
   const open = (row?: T) =>
     setEditing(
@@ -94,7 +102,7 @@ export function CrudPage<T extends Row>({
         ? { ...row }
         : {
             id: "",
-            ...Object.fromEntries(fields.map((f) => [f.key, f.type === "number" ? 0 : ""])),
+            ...Object.fromEntries(fields.map((f) => [f.key, isNumeric(f) ? 0 : ""])),
           },
     );
   // New rows keep id "" so the data layer inserts them; the dialog closes only once saved.
@@ -118,7 +126,7 @@ export function CrudPage<T extends Row>({
         action={
           <Button onClick={() => open()}>
             <Plus className="size-4" />
-            <span className="hidden sm:inline">{addLabel}</span>
+            <span className="hidden sm:inline">{addText}</span>
           </Button>
         }
       />
@@ -133,7 +141,7 @@ export function CrudPage<T extends Row>({
                     {c.label}
                   </TableHead>
                 ))}
-                <TableHead className="w-24 text-right">Actions</TableHead>
+                <TableHead className="w-24 text-end">{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -143,7 +151,7 @@ export function CrudPage<T extends Row>({
                     colSpan={columns.length + 1}
                     className="py-8 text-center text-muted-foreground"
                   >
-                    Aucun élément
+                    {t("common.noItems")}
                   </TableCell>
                 </TableRow>
               )}
@@ -154,11 +162,11 @@ export function CrudPage<T extends Row>({
                       {c.render ? c.render(row) : String(row[c.key] ?? "")}
                     </TableCell>
                   ))}
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell className="text-end whitespace-nowrap">
                     <Button
                       size="icon"
                       variant="ghost"
-                      aria-label="Modifier"
+                      aria-label={t("common.edit")}
                       onClick={() => open(row)}
                     >
                       <Pencil className="size-4" />
@@ -166,7 +174,7 @@ export function CrudPage<T extends Row>({
                     <Button
                       size="icon"
                       variant="ghost"
-                      aria-label="Supprimer"
+                      aria-label={t("common.delete")}
                       onClick={() => onDelete(row.id)}
                     >
                       <Trash2 className="size-4 text-destructive" />
@@ -181,7 +189,7 @@ export function CrudPage<T extends Row>({
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing?.["id"] ? "Modifier" : addLabel}</DialogTitle>
+            <DialogTitle>{editing?.["id"] ? t("common.edit") : addText}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4">
             {editing &&
@@ -194,12 +202,12 @@ export function CrudPage<T extends Row>({
                       onValueChange={(v) => setEditing({ ...editing, [f.key]: v })}
                     >
                       <SelectTrigger id={f.key}>
-                        <SelectValue placeholder="Choisir…" />
+                        <SelectValue placeholder={t("common.choose")} />
                       </SelectTrigger>
                       <SelectContent>
                         {f.options?.map((o) => (
-                          <SelectItem key={o} value={o}>
-                            {o}
+                          <SelectItem key={optValue(o)} value={optValue(o)}>
+                            {optLabel(o)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -207,13 +215,16 @@ export function CrudPage<T extends Row>({
                   ) : (
                     <Input
                       id={f.key}
-                      type={f.type ?? "text"}
+                      type={isNumeric(f) ? "number" : (f.type ?? "text")}
+                      // Amounts in dinars accept millimes (3 decimals)
+                      step={f.type === "money" ? "0.001" : undefined}
+                      inputMode={f.type === "money" ? "decimal" : undefined}
                       placeholder={f.placeholder}
                       value={String(editing[f.key] ?? "")}
                       onChange={(e) =>
                         setEditing({
                           ...editing,
-                          [f.key]: f.type === "number" ? Number(e.target.value) : e.target.value,
+                          [f.key]: isNumeric(f) ? Number(e.target.value) : e.target.value,
                         })
                       }
                     />
@@ -223,10 +234,10 @@ export function CrudPage<T extends Row>({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditing(null)}>
-              Annuler
+              {t("common.cancel")}
             </Button>
             <Button onClick={save} disabled={saving}>
-              {saving ? "Enregistrement…" : "Enregistrer"}
+              {saving ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -236,6 +247,7 @@ export function CrudPage<T extends Row>({
 }
 
 export function StatusBadge({ value }: { value: string }) {
+  const { t } = useTranslation();
   const tone = ["Terminée", "Validé", "Validée"].includes(value)
     ? "bg-success/15 text-success"
     : ["En cours", "Conforme"].includes(value)
@@ -245,7 +257,7 @@ export function StatusBadge({ value }: { value: string }) {
         : "bg-warning/20 text-warning-foreground";
   return (
     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>
-      {value}
+      {t(`statut.${value}`, { defaultValue: value })}
     </span>
   );
 }

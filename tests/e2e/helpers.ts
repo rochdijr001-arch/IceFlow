@@ -26,11 +26,12 @@ export const acc = (key: TestAccountKey): Account => {
 };
 
 /** Logs in through the real login form and waits for the role redirect. */
+/** Logs in through the real login form (works in both languages: fields located by id). */
 export async function login(page: Page, account: Account, expectedPath: string) {
   await page.goto("/");
-  await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Mot de passe").fill(account.password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.locator("#email").fill(account.email);
+  await page.locator("#pwd").fill(account.password);
+  await page.locator('form button[type="submit"]').click();
   const target = new RegExp(`${expectedPath}$`);
   const toast = page.locator("[data-sonner-toast]");
   // Either the redirect happens, or the login error toast appears: report its text if so
@@ -112,8 +113,26 @@ export async function pick(page: Page, label: string, option: string) {
 }
 
 /** French amount as rendered by formatDA (narrow no-break spaces as thousands separators). */
-export const da = (n: number) =>
-  new RegExp(`${new Intl.NumberFormat("fr-FR").format(n).replace(/\s/g, "\\s")}\\sDA`);
+/**
+ * Amount in Tunisian dinars as the app renders it ("1 250,500 DT" / "1.250,500 د.ت"), as a
+ * regex tolerant of the narrow no-break spaces and bidi marks Intl inserts.
+ * (Re-implemented here: the app's format module needs Vite's import.meta.env.)
+ */
+export const money = (n: number, lang: "fr" | "ar" = "fr") => {
+  const symbol = lang === "ar" ? "د.ت" : "DT";
+  const text = new Intl.NumberFormat(lang === "ar" ? "ar-TN-u-nu-latn" : "fr-TN", {
+    style: "currency",
+    currency: "TND",
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  })
+    .formatToParts(n)
+    .filter((p) => p.type !== "literal" || /\s/.test(p.value))
+    .map((p) => (p.type === "currency" ? symbol : p.value))
+    .join("");
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
+  return new RegExp(escaped.replace(/-/g, "[-\\u2212]?\\p{Cf}*"), "u");
+};
 
 // 1 min margin for clock skew between this machine and the database; checks also filter by action/record.
 export const nowIso = () => new Date(Date.now() - 60_000).toISOString();

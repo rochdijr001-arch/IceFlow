@@ -3,7 +3,7 @@ import {
   ADMIN,
   acc,
   clientAs,
-  da,
+  money,
   db,
   expectAudit,
   idOf,
@@ -91,7 +91,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     await expect(page.getByText("TEST Client 1")).toBeVisible();
     await expect(page.getByText("TEST Client 2")).toBeVisible();
     await expect(page.getByText("TEST Client 3")).toHaveCount(0);
-    await expect(page.getByText("0 / 2 points visités")).toBeVisible();
+    await expect(page.getByText("Points visités : 0 / 2")).toBeVisible();
     await page.getByRole("link", { name: "Mon camion" }).click();
     await expect(page.getByText("TEST Camion 1")).toBeVisible();
 
@@ -140,15 +140,15 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: `Plus ${A}` }).click();
     await page.getByRole("button", { name: `Plus ${B}` }).click();
     const total = 3 * 150 + 1800; // 2250
-    await expect(page.getByTestId("total")).toHaveText(da(total));
-    await page.getByLabel("Montant encaissé (DA)").fill("1000");
-    await expect(page.getByText("Reste à crédit")).toContainText(da(total - 1000));
+    await expect(page.getByTestId("total")).toHaveText(money(total));
+    await page.getByLabel("Montant encaissé (DT)").fill("1000");
+    await expect(page.getByText("Reste à crédit")).toContainText(money(total - 1000));
     await page.getByRole("button", { name: "Valider la vente" }).click();
 
     const recu = page.getByRole("dialog");
     await expect(recu).toContainText("Reçu de vente");
     await expect(recu).toContainText("TEST Client 1");
-    await expect(recu.getByText("À crédit").locator("..")).toContainText(da(1250));
+    await expect(recu.getByText("À crédit").locator("..")).toContainText(money(1250));
     await recu.getByRole("button", { name: "Fermer" }).click();
 
     expect(await stockQte(pA, cam1)).toBe(camA - 3);
@@ -180,7 +180,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     await login(page, acc("livreur1"), "/livreur");
     await page.getByRole("link", { name: "Vente", exact: true }).click();
     await pick(page, "Point de vente", "TEST Client 2");
-    await page.getByLabel("Montant encaissé (DA)").fill("2000");
+    await page.getByLabel("Montant encaissé (DT)").fill("2000");
     await page.getByRole("button", { name: "Encaisser la dette" }).click();
     const recu = page.getByRole("dialog");
     await expect(recu).toContainText("Reçu d'encaissement");
@@ -206,9 +206,9 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     await login(page, acc("livreur1"), "/livreur");
     await page.getByRole("link", { name: "Clôturer", exact: true }).click();
     // Expected cash = sale cash (1000) + collected debt (2000)
-    await expect(page.getByText("Caisse à remettre").locator("..")).toContainText(da(3000));
-    await expect(page.getByText("Dont dettes encaissées")).toContainText(da(2000));
-    await page.getByLabel("Montant remis (DA)").fill("2500");
+    await expect(page.getByText("Caisse à remettre").locator("..")).toContainText(money(3000));
+    await expect(page.getByText("Dont dettes encaissées")).toContainText(money(2000));
+    await page.getByLabel("Montant remis (DT)").fill("2500");
     await page.getByRole("button", { name: "Clôturer la tournée" }).click();
     await expect(page.getByText("Justifiez l'écart de caisse")).toBeVisible(); // required
     await page.getByLabel(/justification obligatoire/).fill("Erreur de rendu de monnaie");
@@ -255,7 +255,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     await login(page, ADMIN, "/admin");
     await page.getByRole("link", { name: "Clôtures" }).click();
     const r = page.getByTestId("cloture-TEST Livreur 1");
-    await expect(r).toContainText(da(-500));
+    await expect(r).toContainText(money(-500));
     await expect(r).toContainText("Erreur de rendu de monnaie");
     await r.getByLabel("Commentaire TEST Livreur 1").fill("Écart accepté");
     await r.getByRole("button", { name: "Valider" }).click();
