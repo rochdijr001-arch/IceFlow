@@ -148,7 +148,10 @@
     "add": "نقطة بيع جديدة",
     "manager": "المسؤول",
     "balance": "الرصيد",
-    "balanceField": "الرصيد (د.ت)"
+    "balanceField": "الرصيد (د.ت)",
+    "search": "ابحث عن نقطة بيع…",
+    "clearSearch": "مسح البحث",
+    "noResults": "لا توجد نتائج"
   },
   "produits": {
     "title": "المنتجات",

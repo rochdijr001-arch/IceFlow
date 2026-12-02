@@ -148,7 +148,10 @@
     "add": "Nouveau point de vente",
     "manager": "Responsable",
     "balance": "Solde",
-    "balanceField": "Solde (DT)"
+    "balanceField": "Solde (DT)",
+    "search": "Rechercher un point de vente…",
+    "clearSearch": "Effacer la recherche",
+    "noResults": "Aucun point de vente trouvé"
   },
   "produits": {
     "title": "Produits",

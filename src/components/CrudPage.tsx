@@ -81,6 +81,7 @@ export function CrudPage<T extends Row>({
   onDelete,
   addLabel,
   extra,
+  emptyLabel,
 }: {
   title: string;
   subtitle?: string;
@@ -91,6 +92,8 @@ export function CrudPage<T extends Row>({
   onDelete: (id: string) => void;
   addLabel?: string;
   extra?: ReactNode;
+  /** Message shown when the table has no rows; defaults to common.noItems. */
+  emptyLabel?: string | undefined;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
@@ -151,7 +154,7 @@ export function CrudPage<T extends Row>({
                     colSpan={columns.length + 1}
                     className="py-8 text-center text-muted-foreground"
                   >
-                    {t("common.noItems")}
+                    {emptyLabel ?? t("common.noItems")}
                   </TableCell>
                 </TableRow>
               )}
