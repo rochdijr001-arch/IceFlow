@@ -45,7 +45,6 @@ export const TEST_PASSWORD = "Test1234!";
 export const TEST_DOMAIN = "@iceflow.test";
 
 export const TEST_ACCOUNTS = [
-  { key: "chargeur", email: `test-chargeur${TEST_DOMAIN}`, nom: "TEST Chargeur", role: "chargeur" },
   { key: "livreur1", email: `test-livreur1${TEST_DOMAIN}`, nom: "TEST Livreur 1", role: "livreur" },
   { key: "livreur2", email: `test-livreur2${TEST_DOMAIN}`, nom: "TEST Livreur 2", role: "livreur" },
   { key: "livreur3", email: `test-livreur3${TEST_DOMAIN}`, nom: "TEST Livreur 3", role: "livreur" },

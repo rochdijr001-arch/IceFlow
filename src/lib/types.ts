@@ -1,5 +1,5 @@
 // Domain types used by the pages (camelCase view of the Supabase rows).
-export type Role = "admin" | "chargeur" | "livreur";
+export type Role = "admin" | "livreur";
 
 export type Profile = {
   id: string;

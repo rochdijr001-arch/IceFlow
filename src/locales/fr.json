@@ -51,7 +51,6 @@
   },
   "roles": {
     "admin": "Administrateur",
-    "chargeur": "Chargeur",
     "livreur": "Livreur"
   },
   "statut": {
@@ -96,10 +95,11 @@
     "monCamion": "Mon camion",
     "vente": "Vente",
     "cloturer": "Clôturer",
+    "reception": "Réception",
     "livreurNav": "Navigation livreur"
   },
   "head": {
-    "login": { "title": "Connexion", "description": "Connectez-vous à IceFlow en tant qu'administrateur, chargeur ou livreur." },
+    "login": { "title": "Connexion", "description": "Connectez-vous à IceFlow en tant qu'administrateur ou livreur." },
     "admin": { "title": "Administration", "description": "Espace administrateur IceFlow." },
     "dashboard": { "title": "Tableau de bord", "description": "Ventes, encaissements, dettes et dépenses en un coup d'œil." },
     "pdv": { "title": "Points de vente", "description": "Gérez vos clients et leurs soldes." },
@@ -113,10 +113,10 @@
     "depenses": { "title": "Dépenses", "description": "Suivi des dépenses de l'entreprise." },
     "fournisseurs": { "title": "Fournisseurs", "description": "Annuaire des fournisseurs." },
     "utilisateurs": { "title": "Utilisateurs", "description": "Comptes et rôles de l'équipe." },
-    "chargeur": { "title": "Bons de chargement", "description": "Saisie et validation des chargements de camions." },
     "livreur": { "title": "Espace livreur", "description": "Tournée, stock camion et ventes du livreur." },
     "maTournee": { "title": "Ma tournée", "description": "Points de vente à livrer aujourd'hui." },
     "monCamion": { "title": "Mon camion", "description": "Stock actuel du camion." },
+    "reception": { "title": "Réception", "description": "Confirmer la réception des chargements du camion." },
     "vente": { "title": "Nouvelle vente", "description": "Enregistrer une vente à un point de vente." },
     "cloture": { "title": "Clôturer la tournée", "description": "Résumé des ventes, de la caisse et du stock restant." }
   },
@@ -178,10 +178,11 @@
     "subtitle": "Bons de chargement des camions",
     "add": "Nouveau bon",
     "empty": "Aucun bon de chargement.",
-    "gapPending": "Écart déclaré par le chargeur : aucun stock n'a bougé. Approuvez pour charger les quantités réelles, ou renvoyez le bon.",
+    "gapPending": "Écart déclaré par le livreur à la réception : aucun stock n'a bougé. Approuvez pour charger les quantités reçues, ou renvoyez le bon au livreur.",
+    "waitingDriver": "En attente de la confirmation de réception par le livreur.",
     "reasonPlaceholder": "Motif du renvoi (facultatif)",
     "reasonFor": "Motif {{numero}}",
-    "sendBack": "Renvoyer au chargeur",
+    "sendBack": "Renvoyer au livreur",
     "approve": "Approuver l'écart",
     "newTitle": "Nouveau bon de chargement",
     "plannedFor": "Prévu · {{produit}}",
@@ -189,21 +190,23 @@
     "toastChooseTruck": "Choisissez un camion",
     "toastNeedQty": "Indiquez au moins une quantité prévue",
     "toastCreated": "Bon {{numero}} créé",
-    "toastSentBack": "Bon {{numero}} renvoyé au chargeur",
+    "toastSentBack": "Bon {{numero}} renvoyé au livreur",
     "toastApproved": "Écart du bon {{numero}} approuvé"
   },
-  "chargeur": {
-    "title": "Bons de chargement",
-    "subtitle": "Saisissez les quantités réellement chargées.",
-    "loadedFor": "Chargé {{produit}}",
+  "reception": {
+    "title": "Réception du chargement",
+    "subtitle": "Comptez ce que vous avez reçu dans le camion, puis confirmez.",
+    "empty": "Aucun chargement pour votre camion.",
+    "received": "Reçu",
+    "receivedFor": "Reçu {{produit}}",
     "sentBack": "Bon renvoyé par l'administrateur : {{motif}}",
     "gapsDetected": "Écarts détectés : {{n}}",
     "noGap": "Aucun écart",
-    "validate": "Valider le chargement",
-    "gapWaiting": "Écart déclaré : en attente de validation par l'administrateur. Le stock n'a pas encore bougé.",
-    "validated": "Chargement validé et ajouté au stock du camion.",
-    "toastGap": "Écart sur {{numero}} : en attente de validation par l'administrateur",
-    "toastValidated": "Chargement {{numero}} validé"
+    "confirm": "Confirmer la réception",
+    "gapWaiting": "Écart déclaré : en attente de la décision de l'administrateur. Le stock n'a pas encore bougé.",
+    "confirmed": "Réception confirmée : le stock du camion est à jour.",
+    "toastGap": "Écart sur {{numero}} : en attente de la décision de l'administrateur",
+    "toastConfirmed": "Réception du bon {{numero}} confirmée"
   },
   "tournees": {
     "title": "Tournées",

@@ -21,8 +21,7 @@ export const profileQuery = (uid: string) =>
     },
   });
 
-export const homeFor = (role: Role) =>
-  role === "admin" ? "/admin" : role === "chargeur" ? "/chargeur" : "/livreur";
+export const homeFor = (role: Role) => (role === "admin" ? "/admin" : "/livreur");
 
 export async function getCurrentProfile(qc: QueryClient): Promise<Profile | null> {
   const { data } = await supabase.auth.getSession();

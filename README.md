@@ -8,10 +8,13 @@ Interface en français, pensée pour le téléphone côté livreurs. Devise : DA
 
 ## Rôles
 
-- **Administrateur** : tableau de bord, points de vente, produits, stock, camions, chargements,
-  tournées, clôtures, dettes clients, dépenses, fournisseurs, utilisateurs.
-- **Chargeur** : bons de chargement (quantités chargées, écarts soumis à l'administrateur).
-- **Livreur** : sa tournée, son camion, ventes, encaissement de dettes, clôture.
+Deux rôles seulement :
+
+- **Administrateur** (propriétaire) : tableau de bord, points de vente, produits, stock, camions,
+  chargements (création des bons dépôt → camion, décision sur les écarts), tournées, clôtures,
+  dettes clients, dépenses, fournisseurs, utilisateurs.
+- **Livreur** : sa tournée, son camion, réception des chargements (confirme les quantités reçues ;
+  le stock passe du dépôt au camion à cette confirmation), ventes, encaissement de dettes, clôture.
 
 ## Stack
 

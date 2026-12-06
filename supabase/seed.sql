@@ -4,7 +4,7 @@
 --   Partie 1 (référentiels + stock dépôt) : ignorée si des produits existent déjà.
 --   Partie 2 (tournées, bons, vente)      : ignorée si des tournées existent déjà,
 --     et seulement si les livreurs « Karim Saadi » et « Mourad Belkacem » ont été
---     créés depuis la page Utilisateurs (le chargeur « Samir Tlemçani » est optionnel).
+--     créés depuis la page Utilisateurs. Les bons sont préparés par le premier administrateur actif.
 -- Le stock passe par public._mouvement_stock : chaque quantité a son mouvement.
 -- =============================================================================
 do $$
@@ -30,7 +30,7 @@ declare
   b1042 uuid := 'e0000000-0000-4000-8000-000000001042';
   b1043 uuid := 'e0000000-0000-4000-8000-000000001043';
   v1 uuid := 'f0000000-0000-4000-8000-000000000001';
-  karim uuid; mourad uuid; samir uuid;
+  karim uuid; mourad uuid; adm uuid;
   l record;
   v_numero bigint;
 begin
@@ -87,7 +87,7 @@ begin
   -- ---------------------------------------------------------------------------
   select id into karim  from public.profiles where nom = 'Karim Saadi'     and role = 'livreur' limit 1;
   select id into mourad from public.profiles where nom = 'Mourad Belkacem' and role = 'livreur' limit 1;
-  select id into samir  from public.profiles where nom = 'Samir Tlemçani'  and role = 'chargeur' limit 1;
+  select id into adm    from public.profiles where role = 'admin' and actif order by created_at limit 1;
 
   if exists (select 1 from public.tournees) then
     raise notice 'Partie 2 ignorée : des tournées existent déjà.';
@@ -112,21 +112,21 @@ begin
     (t1, pdv1, 0), (t1, pdv2, 1), (t1, pdv3, 2),
     (t2, pdv4, 0), (t2, pdv5, 1);
 
-  -- BC-1041 : chargé hier avec un écart (30 sacs de 5 kg prévus, 28 chargés)
+  -- BC-1041 : reçu hier par Karim avec un écart (30 sacs de 5 kg prévus, 28 reçus)
   insert into public.bons_chargement (id, numero, camion_id, livreur_id, tournee_id, date, prepare_par)
-  values (b1041, 'BC-1041', c1, karim, t1, current_date - 1, samir);
+  values (b1041, 'BC-1041', c1, karim, t1, current_date - 1, adm);
   insert into public.bon_lignes (bon_id, produit_id, prevu, charge) values
     (b1041, p1, 60, 60), (b1041, p2, 30, 28), (b1041, p3, 10, 10), (b1041, p4, 5, 5), (b1041, p5, 4, 4);
   for l in select produit_id, charge from public.bon_lignes where bon_id = b1041 order by produit_id loop
     perform public._mouvement_stock('chargement', l.produit_id, null, -l.charge, 'Chargement', 'BC-1041');
     perform public._mouvement_stock('chargement', l.produit_id, c1,    l.charge, 'Chargement', 'BC-1041');
   end loop;
-  update public.bons_chargement set statut = 'Écart', valide_par = samir, valide_at = now() - interval '1 day' where id = b1041;
+  update public.bons_chargement set statut = 'Écart', valide_par = karim, valide_at = now() - interval '1 day' where id = b1041;
 
-  -- BC-1042 et BC-1043 : à charger aujourd'hui
+  -- BC-1042 et BC-1043 : à réceptionner aujourd'hui par les livreurs
   insert into public.bons_chargement (id, numero, camion_id, livreur_id, tournee_id, date, prepare_par) values
-    (b1042, 'BC-1042', c2, mourad, t2, current_date, samir),
-    (b1043, 'BC-1043', c1, karim,  t1, current_date, samir);
+    (b1042, 'BC-1042', c2, mourad, t2, current_date, adm),
+    (b1043, 'BC-1043', c1, karim,  t1, current_date, adm);
   insert into public.bon_lignes (bon_id, produit_id, prevu) values
     (b1042, p1, 80), (b1042, p2, 40), (b1042, p3, 15), (b1042, p4, 6),
     (b1043, p1, 40), (b1043, p5, 3);

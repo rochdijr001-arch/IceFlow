@@ -14,7 +14,7 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, "Content-Type": "application/json" },
   });
 
-const ROLES = ["admin", "chargeur", "livreur"] as const;
+const ROLES = ["admin", "livreur"] as const;
 type Role = (typeof ROLES)[number];
 
 type Body = {

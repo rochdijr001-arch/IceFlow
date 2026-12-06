@@ -12,35 +12,31 @@ test.describe("Connexion et accès par rôle", () => {
   });
 
   test("non connecté : les espaces protégés renvoient à la connexion", async ({ page }) => {
-    for (const path of ["/admin", "/admin/stock", "/chargeur", "/livreur", "/livreur/vente"]) {
+    for (const path of [
+      "/admin",
+      "/admin/stock",
+      "/livreur",
+      "/livreur/reception",
+      "/livreur/vente",
+    ]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/$/);
       await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
     }
   });
 
-  test("admin : redirigé vers /admin, accès chargeur autorisé, espace livreur interdit", async ({
-    page,
-  }) => {
+  test("admin : redirigé vers /admin, espace livreur interdit", async ({ page }) => {
     await login(page, ADMIN, "/admin");
     await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
-    await page.goto("/chargeur");
-    await expect(page.getByRole("heading", { name: "Bons de chargement" })).toBeVisible();
-    await page.goto("/livreur");
-    await expect(page).toHaveURL(/\/admin$/);
-  });
-
-  test("chargeur : redirigé vers /chargeur, admin et livreur interdits", async ({ page }) => {
-    await login(page, acc("chargeur"), "/chargeur");
-    for (const path of ["/admin", "/admin/utilisateurs", "/livreur", "/livreur/cloture"]) {
+    for (const path of ["/livreur", "/livreur/reception"]) {
       await page.goto(path);
-      await expect(page).toHaveURL(/\/chargeur$/);
+      await expect(page).toHaveURL(/\/admin$/);
     }
   });
 
-  test("livreur : redirigé vers /livreur, admin et chargeur interdits", async ({ page }) => {
+  test("livreur : redirigé vers /livreur, espace admin interdit", async ({ page }) => {
     await login(page, acc("livreur1"), "/livreur");
-    for (const path of ["/admin", "/admin/clotures", "/chargeur"]) {
+    for (const path of ["/admin", "/admin/clotures", "/admin/chargements"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/livreur$/);
     }

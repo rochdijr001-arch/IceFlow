@@ -214,23 +214,23 @@ test.describe("Admin : gestion des référentiels", () => {
     await page.getByRole("link", { name: "Utilisateurs" }).click();
     await create(page, "Nouvel utilisateur", {
       text: { Nom: nom, Email: email, "Mot de passe": "Test1234!", Téléphone: "0550 12 12 12" },
-      select: { Rôle: "Chargeur" },
+      select: { Rôle: "Livreur" },
     });
-    await expect(row(page, nom)).toContainText("Chargeur");
+    await expect(row(page, nom)).toContainText("Livreur");
     const id = await userId(email);
     await expectAudit("creer_utilisateur", since, id);
 
     // The new account can sign in and lands in its space
     const ctx = await browser.newContext();
     const p2 = await ctx.newPage();
-    await login(p2, { email, password: "Test1234!", nom }, "/chargeur");
+    await login(p2, { email, password: "Test1234!", nom }, "/livreur");
     await ctx.close();
 
-    await edit(page, nom, { select: { Rôle: "Livreur" } });
-    await expect(row(page, nom)).toContainText("Livreur");
+    await edit(page, nom, { select: { Rôle: "Administrateur" } });
+    await expect(row(page, nom)).toContainText("Administrateur");
     expect(
       (await one<{ role: string }>(db.from("profiles").select("role").eq("id", id).single())).role,
-    ).toBe("livreur");
+    ).toBe("admin");
 
     // "Supprimer" deactivates: the profile stays, sign-in is refused
     await row(page, nom).getByRole("button", { name: "Supprimer" }).click();

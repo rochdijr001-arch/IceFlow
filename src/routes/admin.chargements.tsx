@@ -136,6 +136,9 @@ function Page() {
                 ];
               })}
             </div>
+            {bon.statut === "À charger" && (
+              <p className="text-sm text-muted-foreground">{t("chargements.waitingDriver")}</p>
+            )}
             {bon.statut === "Écart" && (
               <div className="grid gap-2 border-t pt-3">
                 <p className="text-sm text-destructive">{t("chargements.gapPending")}</p>

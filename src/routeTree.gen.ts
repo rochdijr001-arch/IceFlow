@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
-import { Route as ChargeurRouteImport } from './routes/chargeur'
 import { Route as LivreurRouteImport } from './routes/livreur'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCamionsRouteImport } from './routes/admin.camions'
@@ -28,6 +27,7 @@ import { Route as AdminUtilisateursRouteImport } from './routes/admin.utilisateu
 import { Route as LivreurIndexRouteImport } from './routes/livreur.index'
 import { Route as LivreurCamionRouteImport } from './routes/livreur.camion'
 import { Route as LivreurClotureRouteImport } from './routes/livreur.cloture'
+import { Route as LivreurReceptionRouteImport } from './routes/livreur.reception'
 import { Route as LivreurVenteRouteImport } from './routes/livreur.vente'
 
 const IndexRoute = IndexRouteImport.update({
@@ -38,11 +38,6 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChargeurRoute = ChargeurRouteImport.update({
-  id: '/chargeur',
-  path: '/chargeur',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LivreurRoute = LivreurRouteImport.update({
@@ -125,6 +120,11 @@ const LivreurClotureRoute = LivreurClotureRouteImport.update({
   path: '/cloture',
   getParentRoute: () => LivreurRoute,
 } as any)
+const LivreurReceptionRoute = LivreurReceptionRouteImport.update({
+  id: '/reception',
+  path: '/reception',
+  getParentRoute: () => LivreurRoute,
+} as any)
 const LivreurVenteRoute = LivreurVenteRouteImport.update({
   id: '/vente',
   path: '/vente',
@@ -134,7 +134,6 @@ const LivreurVenteRoute = LivreurVenteRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/chargeur': typeof ChargeurRoute
   '/livreur': typeof LivreurRouteWithChildren
   '/admin/camions': typeof AdminCamionsRoute
   '/admin/chargements': typeof AdminChargementsRoute
@@ -149,13 +148,13 @@ export interface FileRoutesByFullPath {
   '/admin/utilisateurs': typeof AdminUtilisateursRoute
   '/livreur/camion': typeof LivreurCamionRoute
   '/livreur/cloture': typeof LivreurClotureRoute
+  '/livreur/reception': typeof LivreurReceptionRoute
   '/livreur/vente': typeof LivreurVenteRoute
   '/admin/': typeof AdminIndexRoute
   '/livreur/': typeof LivreurIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/chargeur': typeof ChargeurRoute
   '/admin/camions': typeof AdminCamionsRoute
   '/admin/chargements': typeof AdminChargementsRoute
   '/admin/clotures': typeof AdminCloturesRoute
@@ -169,6 +168,7 @@ export interface FileRoutesByTo {
   '/admin/utilisateurs': typeof AdminUtilisateursRoute
   '/livreur/camion': typeof LivreurCamionRoute
   '/livreur/cloture': typeof LivreurClotureRoute
+  '/livreur/reception': typeof LivreurReceptionRoute
   '/livreur/vente': typeof LivreurVenteRoute
   '/admin': typeof AdminIndexRoute
   '/livreur': typeof LivreurIndexRoute
@@ -177,7 +177,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/chargeur': typeof ChargeurRoute
   '/livreur': typeof LivreurRouteWithChildren
   '/admin/camions': typeof AdminCamionsRoute
   '/admin/chargements': typeof AdminChargementsRoute
@@ -192,6 +191,7 @@ export interface FileRoutesById {
   '/admin/utilisateurs': typeof AdminUtilisateursRoute
   '/livreur/camion': typeof LivreurCamionRoute
   '/livreur/cloture': typeof LivreurClotureRoute
+  '/livreur/reception': typeof LivreurReceptionRoute
   '/livreur/vente': typeof LivreurVenteRoute
   '/admin/': typeof AdminIndexRoute
   '/livreur/': typeof LivreurIndexRoute
@@ -201,7 +201,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
-    | '/chargeur'
     | '/livreur'
     | '/admin/camions'
     | '/admin/chargements'
@@ -216,13 +215,13 @@ export interface FileRouteTypes {
     | '/admin/utilisateurs'
     | '/livreur/camion'
     | '/livreur/cloture'
+    | '/livreur/reception'
     | '/livreur/vente'
     | '/admin/'
     | '/livreur/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/chargeur'
     | '/admin/camions'
     | '/admin/chargements'
     | '/admin/clotures'
@@ -236,6 +235,7 @@ export interface FileRouteTypes {
     | '/admin/utilisateurs'
     | '/livreur/camion'
     | '/livreur/cloture'
+    | '/livreur/reception'
     | '/livreur/vente'
     | '/admin'
     | '/livreur'
@@ -243,7 +243,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
-    | '/chargeur'
     | '/livreur'
     | '/admin/camions'
     | '/admin/chargements'
@@ -258,6 +257,7 @@ export interface FileRouteTypes {
     | '/admin/utilisateurs'
     | '/livreur/camion'
     | '/livreur/cloture'
+    | '/livreur/reception'
     | '/livreur/vente'
     | '/admin/'
     | '/livreur/'
@@ -266,7 +266,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
-  ChargeurRoute: typeof ChargeurRoute
   LivreurRoute: typeof LivreurRouteWithChildren
 }
 
@@ -284,13 +283,6 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/chargeur': {
-      id: '/chargeur'
-      path: '/chargeur'
-      fullPath: '/chargeur'
-      preLoaderRoute: typeof ChargeurRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/livreur': {
@@ -405,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LivreurClotureRouteImport
       parentRoute: typeof LivreurRoute
     }
+    '/livreur/reception': {
+      id: '/livreur/reception'
+      path: '/reception'
+      fullPath: '/livreur/reception'
+      preLoaderRoute: typeof LivreurReceptionRouteImport
+      parentRoute: typeof LivreurRoute
+    }
     '/livreur/vente': {
       id: '/livreur/vente'
       path: '/vente'
@@ -450,6 +449,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 interface LivreurRouteChildren {
   LivreurCamionRoute: typeof LivreurCamionRoute
   LivreurClotureRoute: typeof LivreurClotureRoute
+  LivreurReceptionRoute: typeof LivreurReceptionRoute
   LivreurVenteRoute: typeof LivreurVenteRoute
   LivreurIndexRoute: typeof LivreurIndexRoute
 }
@@ -457,6 +457,7 @@ interface LivreurRouteChildren {
 const LivreurRouteChildren: LivreurRouteChildren = {
   LivreurCamionRoute: LivreurCamionRoute,
   LivreurClotureRoute: LivreurClotureRoute,
+  LivreurReceptionRoute: LivreurReceptionRoute,
   LivreurVenteRoute: LivreurVenteRoute,
   LivreurIndexRoute: LivreurIndexRoute,
 }
@@ -467,7 +468,6 @@ const LivreurRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
-  ChargeurRoute: ChargeurRoute,
   LivreurRoute: LivreurRouteWithChildren,
 }
 export const routeTree = rootRouteImport

@@ -105,14 +105,7 @@ test.describe("Interface en arabe (RTL)", () => {
     await expect(page).toHaveTitle("Produits – IceFlow");
   });
 
-  test("chargeur : page en arabe", async ({ page }, testInfo) => {
-    await arabic(page);
-    await login(page, acc("chargeur"), "/chargeur");
-    await expectArabicPage(page, "chargeur");
-    await page.screenshot({ path: testInfo.outputPath("ar-chargeur.png") });
-  });
-
-  test("livreur : 4 pages en arabe, navigation en miroir, vente en millimes", async ({
+  test("livreur : 5 pages en arabe, navigation en miroir, vente en millimes", async ({
     page,
   }, testInfo) => {
     // Product priced in millimes, loaded on truck 4, tournée for driver 4
@@ -160,11 +153,14 @@ test.describe("Interface en arabe (RTL)", () => {
 
     await tabs.nth(1).click();
     await expectArabicPage(page, "monCamion");
-    await tabs.nth(3).click();
+    await tabs.nth(2).click();
+    await expectArabicPage(page, "reception");
+    await page.screenshot({ path: testInfo.outputPath("ar-livreur-reception.png") });
+    await tabs.nth(4).click();
     await expectArabicPage(page, "cloture");
 
     // A sale priced in millimes: 3 × 0,755 = 2,265 د.ت
-    await tabs.nth(2).click();
+    await tabs.nth(3).click();
     await expectArabicPage(page, "vente");
     await page.getByLabel(ar.vente.pdv, { exact: true }).click();
     await page.getByRole("option", { name: "TEST Client 3" }).click();

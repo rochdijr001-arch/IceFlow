@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { MapPin, Truck, ShoppingCart, ClipboardCheck, LogOut } from "lucide-react";
+import { MapPin, Truck, PackageCheck, ShoppingCart, ClipboardCheck, LogOut } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { pageHead } from "@/lib/head";
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/livreur")({
 const nav = [
   { to: "/livreur", key: "maTournee", icon: MapPin },
   { to: "/livreur/camion", key: "monCamion", icon: Truck },
+  { to: "/livreur/reception", key: "reception", icon: PackageCheck },
   { to: "/livreur/vente", key: "vente", icon: ShoppingCart },
   { to: "/livreur/cloture", key: "cloturer", icon: ClipboardCheck },
 ] as const;
@@ -54,7 +55,7 @@ function Layout() {
         className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur"
         aria-label={t("nav.livreurNav")}
       >
-        <div className="mx-auto grid max-w-lg grid-cols-4">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
           {nav.map((n) => (
             <Link
               key={n.to}

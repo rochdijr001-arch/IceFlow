@@ -11,7 +11,7 @@ export const Route = createFileRoute("/admin/utilisateurs")({
   component: Page,
 });
 
-const ROLES: Role[] = ["admin", "chargeur", "livreur"];
+const ROLES: Role[] = ["admin", "livreur"];
 
 function Page() {
   const { t } = useTranslation();
