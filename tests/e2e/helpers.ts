@@ -82,6 +82,17 @@ export async function stockQte(produitId: string, camionId: string | null) {
   return (data as { qte: number } | null)?.qte ?? 0;
 }
 
+/** Depot quantity reserved by approved loading slips. */
+export async function stockReserve(produitId: string) {
+  const { data } = await db
+    .from("stock")
+    .select("reserve")
+    .eq("produit_id", produitId)
+    .is("camion_id", null)
+    .maybeSingle();
+  return (data as { reserve: number } | null)?.reserve ?? 0;
+}
+
 export const solde = async (pdvId: string) =>
   Number(
     (

@@ -64,8 +64,15 @@ export type Utilisateur = {
   telephone: string;
   actif: "oui" | "non";
 };
+/** prevu = planned/approved quantity; charge = quantity received by the driver. */
 export type LigneBon = { produitId: string; prevu: number; charge: number };
-export type BonStatut = "À charger" | "Validé" | "Écart" | "Annulé";
+export type BonStatut =
+  | "draft"
+  | "pending_admin_approval"
+  | "approved"
+  | "confirmed_by_driver"
+  | "rejected"
+  | "cancelled";
 export type Bon = {
   id: string;
   numero: string;
@@ -73,8 +80,18 @@ export type Bon = {
   livreur: string;
   date: string;
   statut: BonStatut;
-  ecartMotif: string | null;
+  /** Reason given when the admin rejected or cancelled the slip. */
+  rejetMotif: string | null;
   lignes: LigneBon[];
+};
+export type Achat = {
+  id: string;
+  date: string;
+  fournisseurId: string;
+  libelle: string;
+  produitId: string | null;
+  qte: number | null;
+  montant: number;
 };
 export type Vente = {
   id: string;

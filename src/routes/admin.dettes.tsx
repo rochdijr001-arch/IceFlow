@@ -14,8 +14,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/CrudPage";
-import { useEnregistrerPaiement, usePointsDeVente } from "@/lib/queries";
-import { round3, useFormat } from "@/lib/format";
+import { useDettes, useEnregistrerPaiement } from "@/lib/queries";
+import { useFormat } from "@/lib/format";
+import { parseMoney, sumBy, toMillimes } from "@/lib/money";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/admin/dettes")({
@@ -26,19 +27,26 @@ export const Route = createFileRoute("/admin/dettes")({
 function Page() {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const { rows: pointsDeVente } = usePointsDeVente();
+  // Archived clients are listed too: their debt is still due
+  const { debiteurs: debtors } = useDettes();
   const paiement = useEnregistrerPaiement();
-  const [pay, setPay] = useState<Record<string, number>>({});
-  const debtors = pointsDeVente.filter((p) => p.solde > 0).sort((a, b) => b.solde - a.solde);
-  const total = debtors.reduce((a, p) => a + p.solde, 0);
-  const encaisser = (id: string) => {
-    const m = round3(pay[id] ?? 0);
-    if (m <= 0) return;
+  const [pay, setPay] = useState<Record<string, string>>({});
+  const total = sumBy(debtors, (p) => p.solde);
+  const encaisser = (id: string, solde: number) => {
+    const m = parseMoney(pay[id] ?? "");
+    if (m === null || m <= 0) {
+      toast.error(t("errors.invalidAmount"));
+      return;
+    }
+    if (toMillimes(m) > toMillimes(solde)) {
+      toast.error(t("errors.overpayment", { amount: fmt.money(solde) }));
+      return;
+    }
     paiement.mutate(
       { pdvId: id, montant: m },
       {
         onSuccess: () => {
-          setPay((x) => ({ ...x, [id]: 0 }));
+          setPay((x) => ({ ...x, [id]: "" }));
           toast.success(t("dettes.toastPaid", { amount: fmt.money(m) }));
         },
       },
@@ -84,17 +92,19 @@ function Page() {
                       <Input
                         type="number"
                         step="0.001"
+                        min={0}
+                        max={p.solde}
                         inputMode="decimal"
                         className="w-32"
                         placeholder={t("dettes.amountPlaceholder")}
                         aria-label={t("dettes.amountFor", { nom: p.nom })}
-                        value={pay[p.id] || ""}
-                        onChange={(e) => setPay({ ...pay, [p.id]: Number(e.target.value) })}
+                        value={pay[p.id] ?? ""}
+                        onChange={(e) => setPay({ ...pay, [p.id]: e.target.value })}
                       />
                       <Button
                         size="sm"
                         disabled={paiement.isPending}
-                        onClick={() => encaisser(p.id)}
+                        onClick={() => encaisser(p.id, p.solde)}
                       >
                         {t("dettes.collect")}
                       </Button>

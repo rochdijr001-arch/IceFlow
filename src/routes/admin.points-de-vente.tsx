@@ -91,7 +91,7 @@ function Page() {
         { key: "responsable", label: t("pdv.manager") },
         { key: "telephone", label: t("common.phone") },
         { key: "adresse", label: t("common.address") },
-        { key: "solde", label: t("pdv.balanceField"), type: "money" },
+        { key: "solde", label: t("pdv.balanceField"), type: "money", createOnly: true },
       ]}
     />
   );

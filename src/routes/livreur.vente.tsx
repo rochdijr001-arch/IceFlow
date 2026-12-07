@@ -29,7 +29,8 @@ import {
   useTourneeLivreur,
   type VenteResult,
 } from "@/lib/queries";
-import { round3, useFormat } from "@/lib/format";
+import { useFormat } from "@/lib/format";
+import { parseMoney, sumBy } from "@/lib/money";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/livreur/vente")({
@@ -71,8 +72,11 @@ function Page() {
     );
 
   // Amounts in dinars, rounded to the millime
-  const total = round3(produits.reduce((a, p) => a + (qtes[p.id] ?? 0) * p.prix, 0));
-  const encaisse = cash === "" ? total : round3(Number(cash));
+  const total = sumBy(produits, (p) => (qtes[p.id] ?? 0) * p.prix);
+  // null = the typed amount is not a valid number (never sent as NaN)
+  const saisi = cash === "" ? null : parseMoney(cash);
+  const cashInvalide = cash !== "" && saisi === null;
+  const encaisse = saisi ?? total;
   const change = (id: string, d: number) =>
     setQtes((q) => ({
       ...q,
@@ -80,7 +84,7 @@ function Page() {
     }));
   const pdvs = tr.pdvIds.map((id) => pointsDeVente.find((p) => p.id === id)).filter((p) => !!p);
   // No products + cash entered = collecting an old debt on this tournée
-  const encaissementSeul = total === 0 && Number(cash) > 0;
+  const encaissementSeul = total === 0 && (saisi ?? 0) > 0;
   const pending = vente.isPending || paiement.isPending;
 
   const valider = () => {
@@ -88,8 +92,12 @@ function Page() {
       toast.error(t("vente.toastChoosePdv"));
       return;
     }
+    if (cashInvalide) {
+      toast.error(t("errors.invalidAmount"));
+      return;
+    }
     if (encaissementSeul) {
-      const montant = round3(Number(cash));
+      const montant = saisi ?? 0;
       paiement.mutate(
         { pdvId, montant, tourneeId: tr.id },
         {

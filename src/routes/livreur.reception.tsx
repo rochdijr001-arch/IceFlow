@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/CrudPage";
-import { useBons, useCamions, useProduits, useValiderChargement } from "@/lib/queries";
+import { useBons, useCamions, useConfirmerReception, useProduits } from "@/lib/queries";
+import { canDriverConfirm, invalidReceived, shortLines } from "@/lib/chargement";
 import type { Bon } from "@/lib/types";
 import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
@@ -17,35 +18,53 @@ export const Route = createFileRoute("/livreur/reception")({
   component: Page,
 });
 
-// The admin creates the loading slip; the driver counts what reached the truck and confirms.
-// RLS returns only the slips of the driver's trucks.
+// The admin creates and approves the slip (depot stock reserved); the driver counts what reached
+// the truck and confirms. RLS returns only non-draft slips of the driver's trucks.
 function Page() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { bons, isLoading } = useBons();
   const { camions } = useCamions();
   const { rows: produits } = useProduits();
-  const confirmer = useValiderChargement();
+  const confirmer = useConfirmerReception();
   // Quantities typed by the driver, per slip and product, until confirmation
   const [saisie, setSaisie] = useState<Record<string, Record<string, number>>>({});
+  const myTrucks = camions.map((c) => c.id);
   const prod = (id: string) => produits.find((p) => p.id === id);
   const withSaisie = (bon: Bon): Bon => ({
     ...bon,
-    lignes: bon.lignes.map((l) => ({ ...l, charge: saisie[bon.id]?.[l.produitId] ?? l.charge })),
+    lignes: bon.lignes.map((l) => ({
+      ...l,
+      // Until confirmed, the received quantity defaults to the approved one
+      charge:
+        saisie[bon.id]?.[l.produitId] ??
+        (bon.statut === "confirmed_by_driver" ? l.charge : l.prevu),
+    })),
   });
   const setRecu = (bonId: string, produitId: string, v: number) =>
-    setSaisie((s) => ({ ...s, [bonId]: { ...s[bonId], [produitId]: Math.max(0, v) } }));
-  const confirm = (bon: Bon) =>
+    setSaisie((s) => ({
+      ...s,
+      [bonId]: { ...s[bonId], [produitId]: Math.max(0, Math.trunc(v || 0)) },
+    }));
+  const confirm = (bon: Bon) => {
+    if (invalidReceived(bon.lignes).length) {
+      toast.error(t("reception.toastTooMuch"));
+      return;
+    }
     confirmer.mutate(bon, {
-      onSuccess: (r) => {
+      onSuccess: () => {
         setSaisie((s) => {
           const { [bon.id]: _, ...rest } = s;
           return rest;
         });
-        if (r.statut === "Écart") toast.warning(t("reception.toastGap", { numero: bon.numero }));
-        else toast.success(t("reception.toastConfirmed", { numero: bon.numero }));
+        toast.success(t("reception.toastConfirmed", { numero: bon.numero }));
       },
     });
+  };
+  // Approved slips first (action needed), then the others
+  const ordered = [...bons].sort(
+    (a, b) => Number(b.statut === "approved") - Number(a.statut === "approved"),
+  );
   return (
     <div>
       <h1 className="font-display text-2xl font-semibold">{t("reception.title")}</h1>
@@ -54,10 +73,11 @@ function Page() {
         {!isLoading && bons.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("reception.empty")}</p>
         )}
-        {bons.map((raw) => {
+        {ordered.map((raw) => {
           const bon = withSaisie(raw);
-          const done = bon.statut !== "À charger";
-          const ecarts = bon.lignes.filter((l) => l.charge !== l.prevu).length;
+          const editable = canDriverConfirm(bon, myTrucks);
+          const showReceived = editable || bon.statut === "confirmed_by_driver";
+          const ecarts = shortLines(bon.lignes).length;
           return (
             <Card key={bon.id} className="gap-3 p-4" data-testid={`bon-${bon.numero}`}>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
@@ -75,9 +95,11 @@ function Page() {
                   {t("common.planned")}
                 </span>
                 <span className="text-end text-xs text-muted-foreground">
-                  {t("reception.received")}
+                  {showReceived ? t("reception.received") : ""}
                 </span>
-                <span className="text-end text-xs text-muted-foreground">{t("common.gap")}</span>
+                <span className="text-end text-xs text-muted-foreground">
+                  {showReceived ? t("common.gap") : ""}
+                </span>
                 {bon.lignes.map((l) => {
                   const diff = l.charge - l.prevu;
                   return [
@@ -87,32 +109,40 @@ function Page() {
                     <span key={`${l.produitId}-p`} className="text-end">
                       {l.prevu}
                     </span>,
-                    <Input
-                      key={`${l.produitId}-c`}
-                      type="number"
-                      inputMode="numeric"
-                      disabled={done}
-                      aria-label={t("reception.receivedFor", { produit: prod(l.produitId)?.nom })}
-                      value={l.charge}
-                      onChange={(e) => setRecu(bon.id, l.produitId, Number(e.target.value))}
-                      className={`h-9 text-end ${diff !== 0 ? "border-destructive text-destructive" : ""}`}
-                    />,
+                    editable ? (
+                      <Input
+                        key={`${l.produitId}-c`}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={l.prevu}
+                        step={1}
+                        aria-label={t("reception.receivedFor", { produit: prod(l.produitId)?.nom })}
+                        value={l.charge}
+                        onChange={(e) => setRecu(bon.id, l.produitId, Number(e.target.value))}
+                        className={`h-9 text-end ${diff !== 0 ? "border-destructive text-destructive" : ""}`}
+                      />
+                    ) : (
+                      <span key={`${l.produitId}-c`} className="text-end">
+                        {showReceived ? l.charge : ""}
+                      </span>
+                    ),
                     <span
                       key={`${l.produitId}-d`}
                       dir="ltr"
                       className={`text-end font-semibold ${diff !== 0 ? "text-destructive" : "text-success"}`}
                     >
-                      {diff > 0 ? `+${diff}` : diff}
+                      {showReceived ? (diff > 0 ? `+${diff}` : diff) : ""}
                     </span>,
                   ];
                 })}
               </div>
-              {bon.statut === "À charger" && bon.ecartMotif && (
+              {bon.rejetMotif && (
                 <p className="text-sm text-destructive">
-                  {t("reception.sentBack", { motif: bon.ecartMotif })}
+                  {t("reception.reason", { motif: bon.rejetMotif })}
                 </p>
               )}
-              {!done ? (
+              {editable ? (
                 <div className="flex flex-col gap-2">
                   <span
                     className={`text-sm ${ecarts ? "text-destructive" : "text-muted-foreground"}`}
@@ -125,10 +155,8 @@ function Page() {
                   </Button>
                 </div>
               ) : (
-                <p
-                  className={`text-sm ${bon.statut === "Écart" ? "text-destructive" : "text-success"}`}
-                >
-                  {bon.statut === "Écart" ? t("reception.gapWaiting") : t("reception.confirmed")}
+                <p className="text-sm text-muted-foreground">
+                  {t(`reception.hint.${bon.statut}`, { defaultValue: "" })}
                 </p>
               )}
             </Card>

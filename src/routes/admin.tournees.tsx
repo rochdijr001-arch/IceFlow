@@ -21,7 +21,8 @@ type Row = {
   pdvs: string;
   statut: TourneeStatut;
 };
-const STATUTS: TourneeStatut[] = ["Planifiée", "En cours", "Terminée"];
+// "Terminée" is set only by the driver's cash closing (enforced by the database)
+const STATUTS: TourneeStatut[] = ["Planifiée", "En cours"];
 
 function Page() {
   const { t } = useTranslation();

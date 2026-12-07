@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   ADMIN,
   acc,
+  clientAs,
   db,
   expectAudit,
   idOf,
@@ -10,22 +11,33 @@ import {
   one,
   pick,
   stockQte,
+  stockReserve,
 } from "./helpers.ts";
 
 const A = "TEST Glaçons 2 kg";
 const B = "TEST Glace vanille";
 
-/** Admin creates a loading slip from the UI and returns its id/numero. */
-async function creerBon(page: Page, camion: string, prevus: Record<string, number>) {
+/** Admin creates a loading slip from the UI (sent for approval, or kept as a draft). */
+async function creerBon(
+  page: Page,
+  camion: string,
+  prevus: Record<string, number>,
+  { brouillon = false } = {},
+) {
   await page.goto("/admin/chargements");
   await page.getByRole("button", { name: "Nouveau bon" }).click();
   await pick(page, "Camion", camion);
   for (const [nom, q] of Object.entries(prevus))
     await page.getByLabel(`Prévu · ${nom}`).fill(String(q));
   const camionId = await idOf("camions", camion);
-  const before = new Date(Date.now() - 60_000).toISOString();
-  await page.getByRole("button", { name: "Créer le bon" }).click();
-  await expect(page.getByText(/Bon BC-\d+ créé/)).toBeVisible();
+  const before = nowIso();
+  if (brouillon) {
+    await page.getByRole("button", { name: "Enregistrer en brouillon" }).click();
+    await expect(page.getByText(/Brouillon BC-\d+ enregistré/)).toBeVisible();
+  } else {
+    await page.getByRole("button", { name: "Envoyer pour validation" }).click();
+    await expect(page.getByText(/Bon BC-\d+ en attente de validation/)).toBeVisible();
+  }
   const bon = await one<{ id: string; numero: string }>(
     db
       .from("bons_chargement")
@@ -36,9 +48,9 @@ async function creerBon(page: Page, camion: string, prevus: Record<string, numbe
       .limit(1)
       .single(),
   );
-  const card = page.getByTestId(`bon-${bon.numero}`);
-  await expect(card).toContainText("À charger");
-  await expect(card).toContainText("En attente de la confirmation de réception par le livreur.");
+  await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText(
+    brouillon ? "Brouillon" : "En attente de validation",
+  );
   return bon;
 }
 
@@ -56,7 +68,7 @@ const statut = async (bonId: string) =>
     )
   ).statut;
 
-test.describe.serial("Chargement : l'admin crée le bon, le livreur confirme la réception", () => {
+test.describe.serial("Chargement : brouillon → validation admin → réception livreur", () => {
   let pA: string, pB: string, camion1: string;
 
   test.beforeAll(async () => {
@@ -65,49 +77,96 @@ test.describe.serial("Chargement : l'admin crée le bon, le livreur confirme la 
     camion1 = await idOf("camions", "TEST Camion 1");
   });
 
-  test("sans écart : le livreur confirme, le dépôt baisse et le camion monte", async ({
+  test("en attente : aucun stock ne bouge ; l'admin accepte (réservation) ; le livreur confirme (transfert)", async ({
     page,
     browser,
   }) => {
     const since = nowIso();
     await login(page, ADMIN, "/admin");
-    const bon = await creerBon(page, "TEST Camion 1", { [A]: 30, [B]: 5 });
-    await expectAudit("creer_bon", since, bon.id);
     const depotA = await stockQte(pA, null),
-      depotB = await stockQte(pB, null);
-    const camA = await stockQte(pA, camion1),
+      depotB = await stockQte(pB, null),
+      resA = await stockReserve(pA),
+      camA = await stockQte(pA, camion1),
       camB = await stockQte(pB, camion1);
 
+    const bon = await creerBon(page, "TEST Camion 1", { [A]: 30, [B]: 5 });
+    await expectAudit("creer_bon", since, bon.id);
+    // Pending: nothing reserved, nothing moved
+    expect(await statut(bon.id)).toBe("pending_admin_approval");
+    expect(await stockQte(pA, null)).toBe(depotA);
+    expect(await stockReserve(pA)).toBe(resA);
+    expect(await stockQte(pA, camion1)).toBe(camA);
+
+    // The driver sees the slip but cannot confirm it yet
     const ctx = await browser.newContext();
     const lv = await ctx.newPage();
     await reception(lv, "livreur1");
-    const card = lv.getByTestId(`bon-${bon.numero}`);
-    await expect(card).toContainText("TEST Camion 1");
+    let card = lv.getByTestId(`bon-${bon.numero}`);
+    await expect(card).toContainText("En attente de validation");
+    await expect(card.getByRole("button", { name: "Confirmer la réception" })).toHaveCount(0);
+
+    // Admin approves from the "En attente de validation" list
+    const pending = page.getByRole("region", { name: /En attente de validation/ });
+    const adminCard = pending.getByTestId(`bon-${bon.numero}`);
+    await adminCard.getByRole("button", { name: "Accepter", exact: true }).click();
+    await expect(page.getByText(`Bon ${bon.numero} approuvé : stock réservé`)).toBeVisible();
+    await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText("Approuvé");
+    expect(await statut(bon.id)).toBe("approved");
+    expect(await stockQte(pA, null)).toBe(depotA); // still in the depot…
+    expect(await stockReserve(pA)).toBe(resA + 30); // …but reserved
+    expect(await stockQte(pA, camion1)).toBe(camA); // truck unchanged
+    await expectAudit("approuver_chargement", since, bon.id);
+
+    // Driver confirms: depot → truck in one transaction, reservation released
+    await lv.reload();
+    card = lv.getByTestId(`bon-${bon.numero}`);
+    await expect(card).toContainText("Approuvé");
     await expect(card).toContainText("Aucun écart");
     await card.getByRole("button", { name: "Confirmer la réception" }).click();
+    await expect(card).toContainText("Reçu par le livreur");
     await expect(card).toContainText("Réception confirmée : le stock du camion est à jour.");
     await ctx.close();
 
-    expect(await statut(bon.id)).toBe("Validé");
+    expect(await statut(bon.id)).toBe("confirmed_by_driver");
     expect(await stockQte(pA, null)).toBe(depotA - 30);
     expect(await stockQte(pB, null)).toBe(depotB - 5);
+    expect(await stockReserve(pA)).toBe(resA);
     expect(await stockQte(pA, camion1)).toBe(camA + 30);
     expect(await stockQte(pB, camion1)).toBe(camB + 5);
-    await expectAudit("valider_chargement", since, bon.id);
+    await expectAudit("confirmer_reception", since, bon.id);
 
-    // Admin stock page reflects the move
+    // Every status change is in the audit log with old/new status
+    const audit = await one<{ details: { ancien: string; nouveau: string } }[]>(
+      db
+        .from("audit_log")
+        .select("details")
+        .eq("action", "statut_bon")
+        .eq("record_id", bon.id)
+        .order("created_at"),
+    );
+    expect(audit.map((a) => `${a.details.ancien ?? ""}→${a.details.nouveau}`)).toEqual([
+      "→pending_admin_approval",
+      "pending_admin_approval→approved",
+      "approved→confirmed_by_driver",
+    ]);
+
     await page.goto("/admin/stock");
     await expect(page.getByRole("row").filter({ hasText: A })).toContainText(String(depotA - 30));
   });
 
-  test("avec écart : le bon attend l'admin, aucun stock ne bouge ; l'admin approuve", async ({
+  test("réception partielle : seul le reçu passe au camion, le reste retourne au stock libre", async ({
     page,
     browser,
   }) => {
-    const since = nowIso();
     await login(page, ADMIN, "/admin");
     const bon = await creerBon(page, "TEST Camion 1", { [A]: 20 });
+    await page
+      .getByTestId(`bon-${bon.numero}`)
+      .getByRole("button", { name: "Accepter", exact: true })
+      .click();
+    await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText("Approuvé");
     const depotA = await stockQte(pA, null),
+      resA = await stockReserve(pA),
       camA = await stockQte(pA, camion1);
 
     const ctx = await browser.newContext();
@@ -117,79 +176,121 @@ test.describe.serial("Chargement : l'admin crée le bon, le livreur confirme la 
     await card.getByLabel(`Reçu ${A}`).fill("18");
     await expect(card).toContainText("Écarts détectés : 1");
     await card.getByRole("button", { name: "Confirmer la réception" }).click();
-    await expect(card).toContainText("en attente de la décision de l'administrateur");
+    await expect(card).toContainText("Reçu par le livreur");
     await ctx.close();
 
-    expect(await statut(bon.id)).toBe("Écart");
-    expect(await stockQte(pA, null)).toBe(depotA); // nothing moved yet
-    expect(await stockQte(pA, camion1)).toBe(camA);
-    await expectAudit("valider_chargement", since, bon.id);
-
-    await page.reload();
-    const adminCard = page.getByTestId(`bon-${bon.numero}`);
-    await expect(adminCard).toContainText("Écart");
-    await adminCard.getByRole("button", { name: "Approuver l'écart" }).click();
-    await expect(adminCard).toContainText("Validé");
-    expect(await statut(bon.id)).toBe("Validé");
     expect(await stockQte(pA, null)).toBe(depotA - 18);
+    expect(await stockReserve(pA)).toBe(resA - 20);
     expect(await stockQte(pA, camion1)).toBe(camA + 18);
-    await expectAudit("approuver_chargement", since, bon.id);
+    const lignes = await one<{ prevu: number; charge: number }[]>(
+      db.from("bon_lignes").select("prevu, charge").eq("bon_id", bon.id),
+    );
+    expect(lignes).toEqual([{ prevu: 20, charge: 18 }]);
   });
 
-  test("avec écart : l'admin renvoie le bon au livreur avec un motif", async ({
+  test("refus : motif obligatoire, aucun stock ne bouge, le livreur voit le motif", async ({
     page,
     browser,
   }) => {
     const since = nowIso();
     await login(page, ADMIN, "/admin");
+    const depotB = await stockQte(pB, null),
+      resB = await stockReserve(pB);
     const bon = await creerBon(page, "TEST Camion 2", { [B]: 4 });
-    const depotB = await stockQte(pB, null);
+    const adminCard = page.getByTestId(`bon-${bon.numero}`);
+
+    await adminCard.getByRole("button", { name: "Refuser" }).click();
+    await expect(page.getByText("Indiquez le motif du refus")).toBeVisible();
+    expect(await statut(bon.id)).toBe("pending_admin_approval");
+
+    await adminCard.getByLabel(`Motif du refus ${bon.numero}`).fill("Camion en maintenance");
+    await adminCard.getByRole("button", { name: "Refuser" }).click();
+    await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText("Refusé");
+    await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText(
+      "Motif : Camion en maintenance",
+    );
+    expect(await statut(bon.id)).toBe("rejected");
+    expect(await stockQte(pB, null)).toBe(depotB);
+    expect(await stockReserve(pB)).toBe(resB);
+    await expectAudit("statut_bon", since, bon.id);
 
     const ctx = await browser.newContext();
     const lv = await ctx.newPage();
     await reception(lv, "livreur2");
-    let card = lv.getByTestId(`bon-${bon.numero}`);
-    await card.getByLabel(`Reçu ${B}`).fill("2");
-    await card.getByRole("button", { name: "Confirmer la réception" }).click();
-    await expect(card).toContainText("en attente");
-
-    await page.reload();
-    const adminCard = page.getByTestId(`bon-${bon.numero}`);
-    await adminCard.getByLabel(`Motif ${bon.numero}`).fill("Recompter les cartons");
-    await adminCard.getByRole("button", { name: "Renvoyer au livreur" }).click();
-    await expect(adminCard).toContainText("À charger");
-    expect(await statut(bon.id)).toBe("À charger");
-    expect(await stockQte(pB, null)).toBe(depotB);
-    await expectAudit("rejeter_chargement", since, bon.id);
-
-    await lv.reload();
-    card = lv.getByTestId(`bon-${bon.numero}`);
-    await expect(card).toContainText("Bon renvoyé par l'administrateur : Recompter les cartons");
-    await expect(card.getByRole("button", { name: "Confirmer la réception" })).toBeEnabled();
+    const card = lv.getByTestId(`bon-${bon.numero}`);
+    await expect(card).toContainText("Refusé");
+    await expect(card).toContainText("Motif : Camion en maintenance");
+    await expect(card.getByRole("button", { name: "Confirmer la réception" })).toHaveCount(0);
     await ctx.close();
   });
 
-  test("le livreur ne peut pas déclarer plus que le stock du dépôt", async ({ page, browser }) => {
+  test("brouillon : invisible pour le livreur, puis soumis", async ({ page, browser }) => {
     await login(page, ADMIN, "/admin");
-    const bon = await creerBon(page, "TEST Camion 3", { [B]: 1 });
+    const bon = await creerBon(page, "TEST Camion 3", { [B]: 1 }, { brouillon: true });
+    expect(await statut(bon.id)).toBe("draft");
+
     const ctx = await browser.newContext();
     const lv = await ctx.newPage();
     await reception(lv, "livreur3");
-    const card = lv.getByTestId(`bon-${bon.numero}`);
-    await card.getByLabel(`Reçu ${B}`).fill("99999");
-    await card.getByRole("button", { name: "Confirmer la réception" }).click();
-    await expect(lv.getByText(/Stock insuffisant/)).toBeVisible();
-    expect(await statut(bon.id)).toBe("À charger");
+    await expect(lv.getByTestId(`bon-${bon.numero}`)).toHaveCount(0);
+
+    await page.getByTestId(`bon-${bon.numero}`).getByRole("button", { name: "Soumettre" }).click();
+    await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText("En attente de validation");
+    await lv.reload();
+    await expect(lv.getByTestId(`bon-${bon.numero}`)).toContainText("En attente de validation");
     await ctx.close();
   });
 
-  test("un livreur ne voit pas les bons d'un autre camion", async ({ page, browser }) => {
+  test("règles serveur : seul l'admin approuve, seul le livreur du camion confirme", async ({
+    page,
+  }) => {
     await login(page, ADMIN, "/admin");
     const bon = await creerBon(page, "TEST Camion 2", { [B]: 1 });
-    const ctx = await browser.newContext();
-    const lv = await ctx.newPage();
-    await reception(lv, "livreur1");
-    await expect(lv.getByTestId(`bon-${bon.numero}`)).toHaveCount(0);
-    await ctx.close();
+
+    // A driver cannot approve
+    const liv2 = await clientAs(acc("livreur2"));
+    let r = await liv2.rpc("approuver_chargement", { p_bon_id: bon.id });
+    expect(r.error?.message).toMatch(/Accès refusé/);
+    // …nor confirm a slip that is not approved yet
+    r = await liv2.rpc("confirmer_reception", { p_bon_id: bon.id, p_lignes: [] });
+    expect(r.error?.message).toMatch(/action impossible/);
+    // …nor write the slip directly
+    r = await liv2.from("bons_chargement").update({ statut: "approved" }).eq("id", bon.id);
+    const after = await statut(bon.id);
+    expect(after).toBe("pending_admin_approval");
+
+    await page
+      .getByTestId(`bon-${bon.numero}`)
+      .getByRole("button", { name: "Accepter", exact: true })
+      .click();
+    await expect(page.getByTestId(`bon-${bon.numero}`)).toContainText("Approuvé");
+
+    // Another truck's driver can neither see nor confirm it
+    const liv1 = await clientAs(acc("livreur1"));
+    const visible = await one<{ id: string }[]>(
+      liv1.from("bons_chargement").select("id").eq("id", bon.id),
+    );
+    expect(visible).toHaveLength(0);
+    r = await liv1.rpc("confirmer_reception", { p_bon_id: bon.id, p_lignes: [] });
+    expect(r.error?.message).toMatch(/Accès refusé|introuvable/);
+    expect(await statut(bon.id)).toBe("approved");
+
+    // The admin cannot confirm in place of the driver
+    await page.goto("/admin/chargements");
+    await expect(
+      page.getByTestId(`bon-${bon.numero}`).getByRole("button", { name: "Confirmer la réception" }),
+    ).toHaveCount(0);
+  });
+
+  test("approbation refusée si le stock libre du dépôt ne suffit pas", async ({ page }) => {
+    await login(page, ADMIN, "/admin");
+    const libre = (await stockQte(pB, null)) - (await stockReserve(pB));
+    const bon = await creerBon(page, "TEST Camion 3", { [B]: libre + 1 });
+    const card = page.getByTestId(`bon-${bon.numero}`);
+    await expect(card).toContainText("Stock libre insuffisant");
+    await expect(card.getByRole("button", { name: "Accepter", exact: true })).toBeDisabled();
+    const r = await (await clientAs(ADMIN)).rpc("approuver_chargement", { p_bon_id: bon.id });
+    expect(r.error?.message).toMatch(/Stock insuffisant/);
+    expect(await statut(bon.id)).toBe("pending_admin_approval");
   });
 });

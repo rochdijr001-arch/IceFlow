@@ -112,21 +112,27 @@ begin
     (t1, pdv1, 0), (t1, pdv2, 1), (t1, pdv3, 2),
     (t2, pdv4, 0), (t2, pdv5, 1);
 
-  -- BC-1041 : reçu hier par Karim avec un écart (30 sacs de 5 kg prévus, 28 reçus)
-  insert into public.bons_chargement (id, numero, camion_id, livreur_id, tournee_id, date, prepare_par)
-  values (b1041, 'BC-1041', c1, karim, t1, current_date - 1, adm);
+  -- Bons : saisis ici sans passer par les RPC (aucun utilisateur connecté) ; lignes autorisées
+  perform set_config('iceflow.in_rpc', 'on', true);
+
+  -- BC-1041 : validé hier par l'admin, reçu par Karim avec un écart (30 sacs de 5 kg prévus, 28 reçus)
+  insert into public.bons_chargement (id, numero, camion_id, livreur_id, tournee_id, date, prepare_par, statut)
+  values (b1041, 'BC-1041', c1, karim, t1, current_date - 1, adm, 'pending_admin_approval');
   insert into public.bon_lignes (bon_id, produit_id, prevu, charge) values
     (b1041, p1, 60, 60), (b1041, p2, 30, 28), (b1041, p3, 10, 10), (b1041, p4, 5, 5), (b1041, p5, 4, 4);
+  update public.bons_chargement set statut = 'approved', approuve_par = adm, approuve_at = now() - interval '1 day'
+   where id = b1041;
   for l in select produit_id, charge from public.bon_lignes where bon_id = b1041 order by produit_id loop
     perform public._mouvement_stock('chargement', l.produit_id, null, -l.charge, 'Chargement', 'BC-1041');
     perform public._mouvement_stock('chargement', l.produit_id, c1,    l.charge, 'Chargement', 'BC-1041');
   end loop;
-  update public.bons_chargement set statut = 'Écart', valide_par = karim, valide_at = now() - interval '1 day' where id = b1041;
+  update public.bons_chargement set statut = 'confirmed_by_driver', confirme_par = karim,
+         confirme_at = now() - interval '1 day' where id = b1041;
 
-  -- BC-1042 et BC-1043 : à réceptionner aujourd'hui par les livreurs
-  insert into public.bons_chargement (id, numero, camion_id, livreur_id, tournee_id, date, prepare_par) values
-    (b1042, 'BC-1042', c2, mourad, t2, current_date, adm),
-    (b1043, 'BC-1043', c1, karim,  t1, current_date, adm);
+  -- BC-1042 et BC-1043 : en attente de validation par l'admin
+  insert into public.bons_chargement (id, numero, camion_id, livreur_id, tournee_id, date, prepare_par, statut) values
+    (b1042, 'BC-1042', c2, mourad, t2, current_date, adm, 'pending_admin_approval'),
+    (b1043, 'BC-1043', c1, karim,  t1, current_date, adm, 'pending_admin_approval');
   insert into public.bon_lignes (bon_id, produit_id, prevu) values
     (b1042, p1, 80), (b1042, p2, 40), (b1042, p3, 15), (b1042, p4, 6),
     (b1043, p1, 40), (b1043, p5, 3);
@@ -141,6 +147,6 @@ begin
   values (pdv2, v1, t1, 3000, 'espèces', karim);
   update public.tournees set statut = 'En cours' where id = t1;
 
-  raise notice 'Partie 2 : 2 tournées, 3 bons (BC-1041 chargé avec écart), 1 vente.';
+  raise notice 'Partie 2 : 2 tournées, 3 bons (BC-1041 reçu avec écart, 2 en attente de validation), 1 vente.';
 end;
 $$;

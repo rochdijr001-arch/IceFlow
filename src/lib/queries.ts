@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 import i18n from "./i18n";
 import { edgeFunctionErrorMessage } from "./edge-errors";
 import {
+  type Achat,
   type Bon,
   type Camion,
   type Cloture,
@@ -49,6 +50,7 @@ export const keys = {
   depenses: ["depenses"],
   fournisseurs: ["fournisseurs"],
   profiles: ["profiles"],
+  achats: ["achats"],
 } satisfies Record<string, QueryKey>;
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -117,14 +119,29 @@ export const usePointsDeVente = () =>
     key: keys.pdv,
     order: "nom",
     map: mapPdv,
+    // The balance is set once (opening balance); afterwards only sales and payments change it
     toDb: (r) => ({
       nom: r.nom,
       responsable: r.responsable,
       telephone: r.telephone,
       adresse: r.adresse,
-      solde: num(r.solde),
+      ...(r.id ? {} : { solde: num(r.solde) }),
     }),
   });
+
+/** Clients that owe money, archived ones included (their debt is still due). */
+export function useDettes() {
+  const query = useQuery({
+    queryKey: [...keys.pdv, "dettes"],
+    queryFn: async () =>
+      unwrap(
+        await supabase.from("points_de_vente").select("*").gt("solde", 0).order("solde", {
+          ascending: false,
+        }),
+      ).map(mapPdv),
+  });
+  return { debiteurs: query.data ?? [], isLoading: query.isLoading };
+}
 
 const mapProduit = (r: Row): Produit => ({
   id: r.id,
@@ -231,18 +248,111 @@ export function useCamions() {
   return { camions: query.data ?? [], isLoading: query.isLoading };
 }
 
+/** Depot stock per product: quantity on hand and quantity reserved by approved slips. */
 export function useStockDepot() {
   const query = useQuery({
     queryKey: [...keys.stock, "depot"],
-    queryFn: async (): Promise<Record<string, number>> =>
+    queryFn: async (): Promise<Record<string, { qte: number; reserve: number }>> =>
       Object.fromEntries(
-        unwrap(await supabase.from("stock").select("produit_id, qte").is("camion_id", null)).map(
-          (s: Row) => [s.produit_id, s.qte],
-        ),
+        unwrap(
+          await supabase.from("stock").select("produit_id, qte, reserve").is("camion_id", null),
+        ).map((s: Row) => [s.produit_id, { qte: s.qte, reserve: s.reserve ?? 0 }]),
       ),
   });
-  return { stockDepot: query.data ?? {}, isLoading: query.isLoading };
+  const depot = query.data ?? {};
+  return {
+    depot,
+    stockDepot: Object.fromEntries(Object.entries(depot).map(([k, v]) => [k, v.qte])),
+    isLoading: query.isLoading,
+  };
 }
+
+function useStockRpc<V>(
+  fn: (v: V) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => unwrap(await fn(v)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.stock });
+      qc.invalidateQueries({ queryKey: keys.achats });
+    },
+  });
+}
+
+/** Production entry (+), loss (−) or inventory correction (±) in the depot; reason required. */
+export const useAjusterStock = () =>
+  useStockRpc(
+    (m: {
+      produitId: string;
+      delta: number;
+      type: "entree" | "perte" | "ajustement";
+      motif: string;
+    }) =>
+      supabase.rpc("ajuster_stock", {
+        p_produit_id: m.produitId,
+        p_delta: m.delta,
+        p_type: m.type,
+        p_motif: m.motif,
+      }),
+  );
+
+/** Truck → depot return (end of tournée). */
+export const useEnregistrerRetour = () =>
+  useStockRpc(
+    (r: { camionId: string; lignes: { produitId: string; qte: number }[]; motif: string }) =>
+      supabase.rpc("enregistrer_retour", {
+        p_camion_id: r.camionId,
+        p_lignes: r.lignes.map((l) => ({ produit_id: l.produitId, qte: l.qte })),
+        p_motif: r.motif || "Retour fin de tournée",
+      }),
+  );
+
+// -----------------------------------------------------------------------------
+// Achats fournisseurs (a product + quantity credits the depot)
+// -----------------------------------------------------------------------------
+export function useAchats() {
+  const query = useQuery({
+    queryKey: keys.achats,
+    queryFn: async (): Promise<Achat[]> =>
+      unwrap(
+        await supabase
+          .from("achats")
+          .select("id, date, fournisseur_id, libelle, produit_id, qte, montant")
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false }),
+      ).map((a: Row) => ({
+        id: a.id,
+        date: a.date,
+        fournisseurId: a.fournisseur_id,
+        libelle: a.libelle,
+        produitId: a.produit_id,
+        qte: a.qte,
+        montant: num(a.montant),
+      })),
+  });
+  return { achats: query.data ?? [], isLoading: query.isLoading };
+}
+
+export const useEnregistrerAchat = () =>
+  useStockRpc(
+    (a: {
+      fournisseurId: string;
+      montant: number;
+      libelle: string;
+      date: string;
+      produitId: string | null;
+      qte: number | null;
+    }) =>
+      supabase.rpc("enregistrer_achat", {
+        p_fournisseur_id: a.fournisseurId,
+        p_montant: a.montant,
+        p_libelle: a.libelle,
+        p_produit_id: a.produitId,
+        p_qte: a.qte,
+        p_date: a.date || null,
+      }),
+  );
 
 // -----------------------------------------------------------------------------
 // Tournées
@@ -429,9 +539,8 @@ export function useBons() {
         await supabase
           .from("bons_chargement")
           .select(
-            "id, numero, camion_id, date, statut, ecart_motif, livreur:profiles!bons_chargement_livreur_id_fkey(nom), bon_lignes(produit_id, prevu, charge)",
+            "id, numero, camion_id, date, statut, rejet_motif, livreur:profiles!bons_chargement_livreur_id_fkey(nom), bon_lignes(produit_id, prevu, charge)",
           )
-          .neq("statut", "Annulé")
           .order("date", { ascending: false })
           .order("numero", { ascending: false }),
       ).map((b: Row) => ({
@@ -441,7 +550,7 @@ export function useBons() {
         date: b.date,
         statut: b.statut,
         livreur: b.livreur?.nom ?? "",
-        ecartMotif: b.ecart_motif ?? null,
+        rejetMotif: b.rejet_motif ?? null,
         lignes: (b.bon_lignes ?? []).map((l: Row) => ({
           produitId: l.produit_id,
           prevu: l.prevu,
@@ -464,38 +573,41 @@ function useBonRpc<V>(
     },
   });
 }
+/** Admin: new slip, kept as a draft or sent straight for approval. */
 export const useCreerBon = () =>
   useBonRpc(
-    (b: { camionId: string; date: string; lignes: { produitId: string; prevu: number }[] }) =>
+    (b: {
+      camionId: string;
+      date: string;
+      lignes: { produitId: string; prevu: number }[];
+      soumettre: boolean;
+    }) =>
       supabase.rpc("creer_bon", {
         p_camion_id: b.camionId,
         p_date: b.date || null,
         p_lignes: b.lignes.map((l) => ({ produit_id: l.produitId, prevu: l.prevu })),
+        p_soumettre: b.soumettre,
       }),
   );
+export const useSoumettreBon = () =>
+  useBonRpc((bonId: string) => supabase.rpc("soumettre_bon", { p_bon_id: bonId }));
+/** Admin approval: checks and reserves the depot stock. */
 export const useApprouverChargement = () =>
   useBonRpc((bonId: string) => supabase.rpc("approuver_chargement", { p_bon_id: bonId }));
 export const useRejeterChargement = () =>
   useBonRpc((r: { bonId: string; motif: string }) =>
-    supabase.rpc("rejeter_chargement", { p_bon_id: r.bonId, p_motif: r.motif || null }),
+    supabase.rpc("rejeter_chargement", { p_bon_id: r.bonId, p_motif: r.motif }),
   );
-
-export function useValiderChargement() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (bon: Bon) =>
-      unwrap(
-        await supabase.rpc("valider_chargement", {
-          p_bon_id: bon.id,
-          p_lignes: bon.lignes.map((l) => ({ produit_id: l.produitId, charge: l.charge })),
-        }),
-      ) as { statut: Bon["statut"] },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: keys.bons });
-      qc.invalidateQueries({ queryKey: keys.stock });
-    },
-  });
-}
+export const useAnnulerBon = () =>
+  useBonRpc((bonId: string) => supabase.rpc("annuler_bon", { p_bon_id: bonId }));
+/** Driver: confirms reception; the server moves the stock depot → truck in one transaction. */
+export const useConfirmerReception = () =>
+  useBonRpc((bon: Bon) =>
+    supabase.rpc("confirmer_reception", {
+      p_bon_id: bon.id,
+      p_lignes: bon.lignes.map((l) => ({ produit_id: l.produitId, charge: l.charge })),
+    }),
+  );
 
 // -----------------------------------------------------------------------------
 // Ventes, paiements, clôtures

@@ -36,6 +36,8 @@ export type Field = {
   type?: "text" | "number" | "money" | "date" | "select" | "email" | "password";
   options?: Option[];
   placeholder?: string;
+  /** Shown only when adding a row (e.g. an opening balance that only changes through RPCs). */
+  createOnly?: boolean;
 };
 const optValue = (o: Option) => (typeof o === "string" ? o : o.value);
 const optLabel = (o: Option) => (typeof o === "string" ? o : o.label);
@@ -196,44 +198,46 @@ export function CrudPage<T extends Row>({
           </DialogHeader>
           <div className="grid gap-4">
             {editing &&
-              fields.map((f) => (
-                <div key={f.key} className="grid gap-1.5">
-                  <Label htmlFor={f.key}>{f.label}</Label>
-                  {f.type === "select" ? (
-                    <Select
-                      value={String(editing[f.key] ?? "")}
-                      onValueChange={(v) => setEditing({ ...editing, [f.key]: v })}
-                    >
-                      <SelectTrigger id={f.key}>
-                        <SelectValue placeholder={t("common.choose")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {f.options?.map((o) => (
-                          <SelectItem key={optValue(o)} value={optValue(o)}>
-                            {optLabel(o)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      id={f.key}
-                      type={isNumeric(f) ? "number" : (f.type ?? "text")}
-                      // Amounts in dinars accept millimes (3 decimals)
-                      step={f.type === "money" ? "0.001" : undefined}
-                      inputMode={f.type === "money" ? "decimal" : undefined}
-                      placeholder={f.placeholder}
-                      value={String(editing[f.key] ?? "")}
-                      onChange={(e) =>
-                        setEditing({
-                          ...editing,
-                          [f.key]: isNumeric(f) ? Number(e.target.value) : e.target.value,
-                        })
-                      }
-                    />
-                  )}
-                </div>
-              ))}
+              fields
+                .filter((f) => !f.createOnly || !editing["id"])
+                .map((f) => (
+                  <div key={f.key} className="grid gap-1.5">
+                    <Label htmlFor={f.key}>{f.label}</Label>
+                    {f.type === "select" ? (
+                      <Select
+                        value={String(editing[f.key] ?? "")}
+                        onValueChange={(v) => setEditing({ ...editing, [f.key]: v })}
+                      >
+                        <SelectTrigger id={f.key}>
+                          <SelectValue placeholder={t("common.choose")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {f.options?.map((o) => (
+                            <SelectItem key={optValue(o)} value={optValue(o)}>
+                              {optLabel(o)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id={f.key}
+                        type={isNumeric(f) ? "number" : (f.type ?? "text")}
+                        // Amounts in dinars accept millimes (3 decimals)
+                        step={f.type === "money" ? "0.001" : undefined}
+                        inputMode={f.type === "money" ? "decimal" : undefined}
+                        placeholder={f.placeholder}
+                        value={String(editing[f.key] ?? "")}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            [f.key]: isNumeric(f) ? Number(e.target.value) : e.target.value,
+                          })
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditing(null)}>
@@ -251,15 +255,20 @@ export function CrudPage<T extends Row>({
 
 export function StatusBadge({ value }: { value: string }) {
   const { t } = useTranslation();
-  const tone = ["Terminée", "Validé", "Validée"].includes(value)
+  const tone = ["Terminée", "Validée", "confirmed_by_driver"].includes(value)
     ? "bg-success/15 text-success"
-    : ["En cours", "Conforme"].includes(value)
+    : ["En cours", "Conforme", "approved"].includes(value)
       ? "bg-primary/15 text-primary"
-      : ["Écart", "Rejetée"].includes(value)
+      : ["Écart", "Rejetée", "rejected"].includes(value)
         ? "bg-destructive/15 text-destructive"
-        : "bg-warning/20 text-warning-foreground";
+        : ["draft", "cancelled"].includes(value)
+          ? "bg-muted text-muted-foreground"
+          : "bg-warning/20 text-warning-foreground";
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>
+    <span
+      data-statut={value}
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${tone}`}
+    >
       {t(`statut.${value}`, { defaultValue: value })}
     </span>
   );

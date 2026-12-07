@@ -17,7 +17,8 @@ import {
   useTourneeLivreur,
   useVentes,
 } from "@/lib/queries";
-import { round3, useFormat } from "@/lib/format";
+import { useFormat } from "@/lib/format";
+import { fromMillimes, parseMoney, sumBy, toMillimes } from "@/lib/money";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/livreur/cloture")({
@@ -41,18 +42,25 @@ function Page() {
   if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
   if (!tr || !camion)
     return <p className="text-muted-foreground">{t("livreur.noActiveTournee")}</p>;
-  const total = round3(ventes.reduce((a, v) => a + v.total, 0));
+  const total = sumBy(ventes, (v) => v.total);
   // Same rule as the server: every cash payment on the tournée, sales and old debts
-  const cash = round3(
-    paiements.filter((p) => p.mode === "espèces").reduce((a, p) => a + p.montant, 0),
+  const cash = sumBy(
+    paiements.filter((p) => p.mode === "espèces"),
+    (p) => p.montant,
   );
-  const dettesEncaissees = round3(
-    paiements.filter((p) => !p.venteId).reduce((a, p) => a + p.montant, 0),
+  const dettesEncaissees = sumBy(
+    paiements.filter((p) => !p.venteId),
+    (p) => p.montant,
   );
   const done = tr.statut === "Terminée";
-  const montantRemis = remis === "" ? cash : round3(Number(remis));
-  const ecart = round3(montantRemis - cash);
+  const remisSaisi = remis === "" ? cash : parseMoney(remis);
+  const montantRemis = remisSaisi ?? 0;
+  const ecart = fromMillimes(toMillimes(montantRemis) - toMillimes(cash));
   const cloturer = () => {
+    if (remisSaisi === null) {
+      toast.error(t("errors.invalidHandedIn"));
+      return;
+    }
     if (ecart !== 0 && !justification.trim()) {
       toast.error(t("cloture.toastJustify"));
       return;

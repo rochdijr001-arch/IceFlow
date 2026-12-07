@@ -12,7 +12,8 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/CrudPage";
-import { useDepenses, usePaiementsDepuis, usePointsDeVente, useVentes } from "@/lib/queries";
+import { useDepenses, useDettes, usePaiementsDepuis, useVentes } from "@/lib/queries";
+import { sumBy } from "@/lib/money";
 import { todayISO } from "@/lib/types";
 import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
@@ -27,27 +28,40 @@ function Dashboard() {
   const fmt = useFormat();
   const now = new Date();
   const today = todayISO(now);
-  const monthStart = todayISO(new Date(now.getFullYear(), now.getMonth(), 1));
-  const { ventes } = useVentes({ depuis: monthStart });
-  const { paiements } = usePaiementsDepuis(monthStart);
-  const { rows: pointsDeVente } = usePointsDeVente();
+  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  // Local date for the expense dates, local midnight as an instant for the timestamps
+  const monthStart = todayISO(firstOfMonth);
+  const monthStartTs = firstOfMonth.toISOString();
+  const { ventes } = useVentes({ depuis: monthStartTs });
+  const { paiements } = usePaiementsDepuis(monthStartTs);
+  // Archived clients that still owe money count in the debts total
+  const { debiteurs } = useDettes();
   const { rows: allDepenses } = useDepenses();
 
   const dayOf = (iso: string) => todayISO(new Date(iso));
-  const ventesJour = ventes.filter((v) => dayOf(v.date) === today).reduce((a, v) => a + v.total, 0);
-  const ventesMois = ventes.reduce((a, v) => a + v.total, 0);
-  const encaisseJour = paiements
-    .filter((p) => dayOf(p.date) === today)
-    .reduce((a, p) => a + p.montant, 0);
-  const dettes = pointsDeVente.filter((p) => p.solde > 0).reduce((a, p) => a + p.solde, 0);
-  const depenses = allDepenses
-    .filter((d) => d.date >= monthStart)
-    .reduce((a, d) => a + d.montant, 0);
+  // Amounts are summed in millimes, so 3-decimal dinars never drift
+  const ventesJour = sumBy(
+    ventes.filter((v) => dayOf(v.date) === today),
+    (v) => v.total,
+  );
+  const ventesMois = sumBy(ventes, (v) => v.total);
+  const encaisseJour = sumBy(
+    paiements.filter((p) => dayOf(p.date) === today),
+    (p) => p.montant,
+  );
+  const dettes = sumBy(debiteurs, (p) => p.solde);
+  const depenses = sumBy(
+    allDepenses.filter((d) => d.date >= monthStart),
+    (d) => d.montant,
+  );
   const salesData = Array.from({ length: now.getDate() }, (_, i) => {
     const day = todayISO(new Date(now.getFullYear(), now.getMonth(), i + 1));
     return {
       j: String(i + 1),
-      v: ventes.filter((v) => dayOf(v.date) === day).reduce((a, v) => a + v.total, 0),
+      v: sumBy(
+        ventes.filter((v) => dayOf(v.date) === day),
+        (v) => v.total,
+      ),
     };
   });
   const mois = fmt.date(now, { month: "long" });
@@ -73,7 +87,7 @@ function Dashboard() {
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {kpis.map((k) => (
-          <Card key={k.key} className="gap-2 p-5">
+          <Card key={k.key} className="gap-2 p-5" data-testid={`kpi-${k.key}`}>
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               {t(`dashboard.${k.key}`)}
               <k.icon className={`size-4 ${k.warn ? "text-destructive" : "text-primary"}`} />
