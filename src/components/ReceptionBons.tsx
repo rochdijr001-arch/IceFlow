@@ -157,7 +157,9 @@ export function ReceptionBons() {
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {t(`reception.hint.${bon.statut}`, { defaultValue: "" })}
+                  {bon.autoConfirme
+                    ? t("reception.hint.auto")
+                    : t(`reception.hint.${bon.statut}`, { defaultValue: "" })}
                 </p>
               )}
             </Card>

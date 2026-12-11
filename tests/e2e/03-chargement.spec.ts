@@ -294,3 +294,64 @@ test.describe.serial("Chargement : brouillon → validation admin → réception
     expect(await statut(bon.id)).toBe("pending_admin_approval");
   });
 });
+
+test.describe.serial("Chargement : acceptation automatique (Paramètres)", () => {
+  const reglage = async (on: boolean) =>
+    one(db.from("parametres").update({ chargement_auto_accepte: on }).eq("id", true).select("id"));
+
+  // Whatever happens, the other specs run with the normal workflow
+  test.afterAll(async () => {
+    await reglage(false);
+  });
+
+  test("activée depuis Paramètres : bon confirmé à la création, dépôt → camion, audit", async ({
+    page,
+  }) => {
+    const since = nowIso();
+    const pA = await idOf("produits", A);
+    const camion2 = await idOf("camions", "TEST Camion 2");
+    const depot = await stockQte(pA, null),
+      reserve = await stockReserve(pA),
+      cam = await stockQte(pA, camion2);
+
+    await login(page, ADMIN, "/admin");
+    await page.goto("/admin/parametres");
+    const sw = page.getByRole("switch", { name: "Acceptation automatique des chargements" });
+    await expect(sw).not.toBeChecked();
+    await sw.click();
+    await expect(page.getByText("Acceptation automatique activée")).toBeVisible();
+    await expect(sw).toBeChecked();
+
+    await page.goto("/admin/chargements");
+    await expect(page.getByTestId("auto-banner")).toBeVisible();
+    await page.getByRole("button", { name: "Nouveau bon" }).click();
+    await pick(page, "Camion", "TEST Camion 2");
+    await page.getByLabel(`Prévu · ${A}`).fill("4");
+    await page.getByRole("button", { name: "Envoyer pour validation" }).click();
+    await expect(page.getByText(/Bon BC-\d+ confirmé automatiquement/)).toBeVisible();
+
+    const bon = await one<{ id: string; numero: string; statut: string; auto_confirme: boolean }>(
+      db
+        .from("bons_chargement")
+        .select("id, numero, statut, auto_confirme")
+        .eq("camion_id", camion2)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single(),
+    );
+    expect(bon).toMatchObject({ statut: "confirmed_by_driver", auto_confirme: true });
+    const card = page.getByTestId(`bon-${bon.numero}`);
+    await expect(card).toContainText("Auto");
+    expect(await stockQte(pA, null)).toBe(depot - 4);
+    expect(await stockReserve(pA)).toBe(reserve);
+    expect(await stockQte(pA, camion2)).toBe(cam + 4);
+    await expectAudit("acceptation_auto", since, bon.id);
+
+    // Switched off again from the same page
+    await page.goto("/admin/parametres");
+    await sw.click();
+    await expect(sw).not.toBeChecked();
+    await expect(page.getByText("Acceptation automatique désactivée")).toBeVisible();
+  });
+});

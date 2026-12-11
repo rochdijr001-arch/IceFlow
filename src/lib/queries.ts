@@ -509,7 +509,7 @@ export function useBons() {
         await supabase
           .from("bons_chargement")
           .select(
-            "id, numero, camion_id, date, statut, rejet_motif, livreur:profiles!bons_chargement_livreur_id_fkey(nom), bon_lignes(produit_id, prevu, charge)",
+            "id, numero, camion_id, date, statut, rejet_motif, auto_confirme, livreur:profiles!bons_chargement_livreur_id_fkey(nom), bon_lignes(produit_id, prevu, charge)",
           )
           .order("date", { ascending: false })
           .order("numero", { ascending: false }),
@@ -521,6 +521,7 @@ export function useBons() {
         statut: b.statut,
         livreur: b.livreur?.nom ?? "",
         rejetMotif: b.rejet_motif ?? null,
+        autoConfirme: !!b.auto_confirme,
         lignes: (b.bon_lignes ?? []).map((l: Row) => ({
           produitId: l.produit_id,
           prevu: l.prevu,
@@ -754,7 +755,10 @@ export function useParametres() {
     queryFn: async (): Promise<Parametres> => {
       const p = unwrap<Row>(await supabase.from("parametres").select("*").maybeSingle());
       // Missing row (SQL step 2 not applied yet): no discount allowed
-      return { remiseMaxPct: p ? num(p.remise_max_pct) : 0 };
+      return {
+        remiseMaxPct: p ? num(p.remise_max_pct) : 0,
+        chargementAutoAccepte: !!p?.chargement_auto_accepte,
+      };
     },
   });
   const save = useMutation({
@@ -762,13 +766,20 @@ export function useParametres() {
       ensureRows(
         await supabase
           .from("parametres")
-          .update({ remise_max_pct: p.remiseMaxPct })
+          .update({
+            remise_max_pct: p.remiseMaxPct,
+            chargement_auto_accepte: p.chargementAutoAccepte,
+          })
           .eq("id", true)
           .select("id"),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.parametres }),
   });
-  return { parametres: query.data ?? null, isLoading: query.isLoading, save: save.mutateAsync };
+  return {
+    parametres: query.data ?? null,
+    isLoading: query.isLoading,
+    save: save.mutateAsync,
+  };
 }
 
 export function useEnregistrerVente() {

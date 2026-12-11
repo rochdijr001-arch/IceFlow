@@ -92,6 +92,8 @@ export type Bon = {
   statut: BonStatut;
   /** Reason given when the admin rejected or cancelled the slip. */
   rejetMotif: string | null;
+  /** Confirmed by the automatic acceptance setting, without the driver. */
+  autoConfirme: boolean;
   lignes: LigneBon[];
 };
 export type Achat = {
@@ -127,6 +129,8 @@ export type Vente = {
 export type Parametres = {
   /** Highest discount a driver may give, in % of the sale. */
   remiseMaxPct: number;
+  /** Loadings created by the admin are confirmed at once (depot → truck). */
+  chargementAutoAccepte: boolean;
 };
 export type Cloture = {
   id: string;

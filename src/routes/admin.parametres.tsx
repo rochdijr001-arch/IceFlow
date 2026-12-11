@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BadgePercent } from "lucide-react";
+import { BadgePercent, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/CrudPage";
 import { useParametres } from "@/lib/queries";
 import { pageHead } from "@/lib/head";
@@ -44,8 +45,20 @@ function Page() {
       setSaving(false);
     }
   };
+  // Saved as soon as it is switched (the change is written to the audit log by the server)
+  const basculerAuto = async (on: boolean) => {
+    setSaving(true);
+    try {
+      await save({ ...parametres, chargementAutoAccepte: on });
+      toast.success(t(on ? "parametres.toastAutoOn" : "parametres.toastAutoOff"));
+    } catch {
+      // error toast shown by the mutation cache
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
-    <div className="max-w-xl">
+    <div className="grid max-w-xl gap-4">
       <PageHeader title={t("parametres.title")} subtitle={t("parametres.subtitle")} />
       <Card className="gap-4 p-5">
         <div className="flex items-center gap-2 font-medium">
@@ -73,6 +86,24 @@ function Page() {
         <Button className="justify-self-start" onClick={enregistrer} disabled={saving}>
           {saving ? t("common.saving") : t("common.save")}
         </Button>
+      </Card>
+      <Card className="gap-4 p-5">
+        <div className="flex items-center gap-2 font-medium">
+          <ClipboardList className="size-5 text-primary" />
+          {t("parametres.chargementTitle")}
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+          <div className="grid gap-1">
+            <Label htmlFor="chargement-auto">{t("parametres.chargementAuto")}</Label>
+            <p className="text-sm text-muted-foreground">{t("parametres.chargementAutoHint")}</p>
+          </div>
+          <Switch
+            id="chargement-auto"
+            checked={parametres.chargementAutoAccepte}
+            onCheckedChange={basculerAuto}
+            disabled={saving}
+          />
+        </div>
       </Card>
     </div>
   );

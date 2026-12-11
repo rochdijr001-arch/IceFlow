@@ -28,6 +28,7 @@ import {
   useBons,
   useCamions,
   useCreerBon,
+  useParametres,
   useProduits,
   useRejeterChargement,
   useSoumettreBon,
@@ -48,6 +49,8 @@ function Page() {
   const fmt = useFormat();
   const { bons } = useBons();
   const { camions } = useCamions();
+  const { parametres } = useParametres();
+  const auto = !!parametres?.chargementAutoAccepte;
   const { rows: produits } = useProduits();
   const { depot } = useStockDepot();
   const creer = useCreerBon();
@@ -81,9 +84,14 @@ function Page() {
       {
         onSuccess: (b) => {
           toast.success(
-            t(soumettreDirect ? "chargements.toastSubmitted" : "chargements.toastDraft", {
-              numero: b.numero,
-            }),
+            t(
+              b.statut === "confirmed_by_driver"
+                ? "chargements.toastAutoConfirmed"
+                : soumettreDirect
+                  ? "chargements.toastSubmitted"
+                  : "chargements.toastDraft",
+              { numero: b.numero },
+            ),
           );
           setOpen(false);
           setPrevus({});
@@ -129,7 +137,17 @@ function Page() {
               {bon.livreur || t("common.noDriver")} · {fmt.date(bon.date)}
             </div>
           </div>
-          <StatusBadge value={bon.statut} />
+          <div className="flex items-center gap-1.5">
+            {bon.autoConfirme && (
+              <span
+                className="rounded-full border border-primary/40 px-2 py-0.5 text-xs font-medium text-primary"
+                title={t("reception.hint.auto")}
+              >
+                {t("chargements.auto")}
+              </span>
+            )}
+            <StatusBadge value={bon.statut} />
+          </div>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_3.5rem] gap-x-2 gap-y-1 text-sm">
           <span className="text-xs text-muted-foreground">{t("common.product")}</span>
@@ -215,8 +233,15 @@ function Page() {
                 disabled={busy}
                 onClick={() =>
                   soumettre.mutate(bon.id, {
-                    onSuccess: () =>
-                      toast.success(t("chargements.toastSubmitted", { numero: bon.numero })),
+                    onSuccess: (b) =>
+                      toast.success(
+                        t(
+                          b.statut === "confirmed_by_driver"
+                            ? "chargements.toastAutoConfirmed"
+                            : "chargements.toastSubmitted",
+                          { numero: bon.numero },
+                        ),
+                      ),
                   })
                 }
               >
@@ -270,6 +295,14 @@ function Page() {
           </Button>
         }
       />
+      {auto && (
+        <p
+          className="mb-6 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"
+          data-testid="auto-banner"
+        >
+          {t("chargements.autoBanner")}
+        </p>
+      )}
       <div className="grid gap-8">
         {bons.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("chargements.empty")}</p>

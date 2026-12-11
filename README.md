@@ -14,7 +14,8 @@ Deux rôles seulement :
 - **Administrateur** (propriétaire) : tableau de bord, historique des ventes (filtres, totaux,
   export CSV), points de vente, produits, stock, camions,
   zones, chargements (création des bons dépôt → camion, décision sur les écarts), clôtures,
-  dettes clients, dépenses, fournisseurs, utilisateurs.
+  dettes clients, dépenses, fournisseurs, utilisateurs, paramètres (plafond des remises,
+  acceptation automatique des chargements : le bon créé est confirmé aussitôt, dépôt → camion).
 - **Livreur** : trois onglets seulement.
   **Vente** : il choisit une zone (modifiable à tout moment), touche un client de la liste, puis
   saisit les quantités, une remise éventuelle et le montant encaissé (ou encaisse une ancienne dette).

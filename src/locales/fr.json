@@ -242,7 +242,10 @@
     "toastReasonRequired": "Indiquez le motif du refus",
     "toastRejected": "Bon {{numero}} refusé",
     "toastCancelled": "Bon {{numero}} annulé",
-    "toastApproved": "Bon {{numero}} approuvé : stock réservé"
+    "toastApproved": "Bon {{numero}} approuvé : stock réservé",
+    "auto": "Auto",
+    "autoBanner": "Acceptation automatique activée : un chargement créé est confirmé immédiatement et le stock passe du dépôt au camion.",
+    "toastAutoConfirmed": "Bon {{numero}} confirmé automatiquement : stock du camion mis à jour"
   },
   "reception": {
     "title": "Réception du chargement",
@@ -260,7 +263,8 @@
       "pending_admin_approval": "En attente de validation par l'administrateur.",
       "confirmed_by_driver": "Réception confirmée : le stock du camion est à jour.",
       "rejected": "Bon refusé par l'administrateur.",
-      "cancelled": "Bon annulé par l'administrateur."
+      "cancelled": "Bon annulé par l'administrateur.",
+      "auto": "Chargé automatiquement : le stock du camion est à jour."
     }
   },
   "historique": {
@@ -438,7 +442,12 @@
     "remiseMax": "Remise maximale par vente",
     "remiseMaxHint": "Les livreurs ne peuvent pas accorder plus que ce pourcentage du total d'une vente, que la remise soit saisie en % ou en DT. 0 = remises désactivées.",
     "remiseMaxInvalide": "Indiquez un pourcentage entre 0 et 100.",
-    "toastSaved": "Paramètres enregistrés"
+    "toastSaved": "Paramètres enregistrés",
+    "chargementTitle": "Chargements",
+    "chargementAuto": "Acceptation automatique des chargements",
+    "chargementAutoHint": "Activée : un chargement créé (ou soumis) par l'administrateur est confirmé immédiatement, sans validation ni action du livreur ; le stock passe du dépôt au camion. Tout est noté dans le journal d'audit.",
+    "toastAutoOn": "Acceptation automatique activée",
+    "toastAutoOff": "Acceptation automatique désactivée"
   },
   "notFound": {
     "title": "Page introuvable",
