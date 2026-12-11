@@ -44,6 +44,7 @@ function Page() {
   if (!camion) return <p className="text-muted-foreground">{t("livreur.noTruck")}</p>;
   if (!tr) return <p className="text-muted-foreground">{t("cloture.noOpenDay")}</p>;
   const total = sumBy(ventes, (v) => v.total);
+  const remises = sumBy(ventes, (v) => v.remiseMontant);
   // Same rule as the server: every cash payment on the tournée, sales and old debts
   const cash = sumBy(
     paiements.filter((p) => p.mode === "espèces"),
@@ -94,6 +95,11 @@ function Page() {
           {t("cloture.creditGiven", { amount: fmt.money(total - (cash - dettesEncaissees)) })}
         </p>
       )}
+      {remises > 0 && (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="remises">
+          {t("cloture.discountsGiven", { amount: fmt.money(remises) })}
+        </p>
+      )}
       {dettesEncaissees > 0 && (
         <p className="mt-2 text-sm text-muted-foreground">
           {t("cloture.debtsCollected", { amount: fmt.money(dettesEncaissees) })}
@@ -110,7 +116,14 @@ function Page() {
             className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b p-3 text-sm last:border-0"
           >
             <span className="truncate">{pointsDeVente.find((p) => p.id === v.pdvId)?.nom}</span>
-            <span className="font-medium">{fmt.money(v.total)}</span>
+            <span className="text-end font-medium">
+              {fmt.money(v.total)}
+              {v.remiseMontant > 0 && (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {t("cloture.saleDiscount", { amount: fmt.money(v.remiseMontant) })}
+                </span>
+              )}
+            </span>
           </div>
         ))}
       </Card>

@@ -7,6 +7,7 @@ Appliquez-les **dans l'ordre**, après les migrations existantes. Chacun est dan
 | Fichier | Contenu |
 |---|---|
 | `01_zones_sans_tournees.sql` | Zones clients, retrait des tournées planifiées, journée de caisse automatique |
+| `02_remise_vente.sql` | Table `parametres` (plafond des remises, 20 % par défaut), remise par vente calculée par le serveur |
 
 `iceflow_v2_complet.sql` (ajouté à la fin) regroupera toutes les étapes en un seul script.
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { TrendingUp, CalendarDays, Wallet, HandCoins, Receipt } from "lucide-react";
+import { TrendingUp, CalendarDays, Wallet, HandCoins, Receipt, BadgePercent } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -44,7 +44,9 @@ function Dashboard() {
     ventes.filter((v) => dayOf(v.date) === today),
     (v) => v.total,
   );
+  // Net sales (after discounts); discounts granted shown separately
   const ventesMois = sumBy(ventes, (v) => v.total);
+  const remisesMois = sumBy(ventes, (v) => v.remiseMontant);
   const encaisseJour = sumBy(
     paiements.filter((p) => dayOf(p.date) === today),
     (p) => p.montant,
@@ -78,6 +80,7 @@ function Dashboard() {
     { key: "cashToday", value: encaisseJour, icon: Wallet },
     { key: "debts", value: dettes, icon: HandCoins, warn: true },
     { key: "expensesMonth", value: depenses, icon: Receipt },
+    { key: "discountsMonth", value: remisesMois, icon: BadgePercent },
   ];
   return (
     <div>
@@ -85,7 +88,7 @@ function Dashboard() {
         title={t("dashboard.title")}
         subtitle={dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {kpis.map((k) => (
           <Card key={k.key} className="gap-2 p-5" data-testid={`kpi-${k.key}`}>
             <div className="flex items-center justify-between text-sm text-muted-foreground">

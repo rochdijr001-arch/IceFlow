@@ -96,6 +96,7 @@
     "depenses": "المصاريف",
     "fournisseurs": "المزوّدون",
     "utilisateurs": "المستخدمون",
+    "parametres": "الإعدادات",
     "adminSpace": "فضاء المدير",
     "clients": "العملاء",
     "monCamion": "شاحنتي",
@@ -119,6 +120,7 @@
     "depenses": { "title": "المصاريف", "description": "متابعة مصاريف المؤسسة." },
     "fournisseurs": { "title": "المزوّدون", "description": "دليل المزوّدين والمشتريات." },
     "utilisateurs": { "title": "المستخدمون", "description": "حسابات الفريق وأدوارهم." },
+    "parametres": { "title": "الإعدادات", "description": "إعدادات التطبيق: الحدّ الأقصى للتخفيضات." },
     "livreur": { "title": "فضاء الموزّع", "description": "العملاء حسب المنطقة ومخزون الشاحنة ومبيعات الموزّع." },
     "clients": { "title": "العملاء", "description": "عملاء المنطقة المختارة." },
     "monCamion": { "title": "شاحنتي", "description": "المخزون الحالي للشاحنة." },
@@ -146,7 +148,8 @@
     "debts": "ديون العملاء",
     "expensesMonth": "المصاريف (الشهر)",
     "salesOf": "مبيعات شهر {{month}}",
-    "salesSeries": "المبيعات"
+    "salesSeries": "المبيعات",
+    "discountsMonth": "التخفيضات (الشهر)"
   },
   "pdv": {
     "title": "نقاط البيع",
@@ -363,7 +366,21 @@
     "onCredit": "بالدَّين",
     "deductedFromDebt": "مخصوم من الدَّين",
     "toastChoosePdv": "اختر عميلا",
-    "toastNeedProduct": "أضِف منتجًا واحدًا على الأقل، أو أدخِل مبلغًا لتحصيل دَين"
+    "toastNeedProduct": "أضِف منتجًا واحدًا على الأقل، أو أدخِل مبلغًا لتحصيل دَين",
+    "remise": "تخفيض",
+    "remiseAjouter": "إضافة تخفيض",
+    "remiseRetirer": "إلغاء التخفيض",
+    "remiseType": "نوع التخفيض",
+    "remiseDT": "د.ت",
+    "remiseValeur": "قيمة التخفيض",
+    "remiseMax": "الحدّ الأقصى المسموح: {{max}} %",
+    "remisePlafond": "التخفيض مرتفع جدًا: الحدّ الأقصى {{max}} % من البيع.",
+    "remiseDepasseTotal": "التخفيض يتجاوز مجموع البيع.",
+    "remiseInvalide": "تخفيض غير صالح.",
+    "remiseApercu": "{{brut}} − تخفيض {{remise}}",
+    "sousTotal": "المجموع الفرعي",
+    "remisePct": "تخفيض ({{pct}} %)",
+    "totalNet": "المجموع الصافي"
   },
   "cloture": {
     "title": "الإغلاق",
@@ -382,7 +399,18 @@
     "close": "إغلاق الصندوق",
     "noOpenDay": "لا يوجد صندوق مفتوح: يُفتح عند أول بيع أو أول استخلاص.",
     "toastJustify": "برِّر فارق الصندوق",
-    "toastClosed": "تم إغلاق الصندوق"
+    "toastClosed": "تم إغلاق الصندوق",
+    "discountsGiven": "التخفيضات الممنوحة: {{amount}}",
+    "saleDiscount": "منها تخفيض {{amount}}"
+  },
+  "parametres": {
+    "title": "الإعدادات",
+    "subtitle": "إعدادات تنطبق على كامل الفريق",
+    "remiseTitle": "التخفيضات",
+    "remiseMax": "أقصى تخفيض لكل عملية بيع",
+    "remiseMaxHint": "لا يمكن للموزّعين منح أكثر من هذه النسبة من مجموع البيع، سواء أُدخل التخفيض بالنسبة المئوية أو بالدينار. 0 = التخفيضات معطّلة.",
+    "remiseMaxInvalide": "أدخل نسبة بين 0 و100.",
+    "toastSaved": "تم حفظ الإعدادات"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -427,6 +455,9 @@
     "noTruckAssigned": "لا توجد شاحنة مخصّصة لك: اتصل بالمسؤول.",
     "noOpenCashDay": "لا يوجد صندوق مفتوح للإغلاق.",
     "zoneHasClients": "ما زال عملاء مرتبطين بهذه المنطقة: غيّر منطقتهم قبل أرشفتها.",
+    "discountCap": "التخفيض يتجاوز الحدّ الأقصى المسموح به وهو {{max}} %.",
+    "discountOverTotal": "التخفيض يتجاوز مجموع البيع.",
+    "discountInvalid": "تخفيض غير صالح.",
     "invalidDriver": "موزّع غير صالح أو معطَّل",
     "needProduct": "أضِف منتجًا واحدًا على الأقل",
     "invalidSaleLine": "سطر بيع غير صالح (كمية سالبة أو منتج غير معروف)",

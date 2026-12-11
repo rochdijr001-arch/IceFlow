@@ -110,8 +110,21 @@ export type Vente = {
   pdvId: string;
   date: string;
   lignes: { produitId: string; qte: number; prix: number }[];
+  /** Before discount. */
+  totalBrut: number;
+  /** Discount in DT (0 = none), computed by the server. */
+  remiseMontant: number;
+  remiseType: "pourcentage" | "montant" | null;
+  /** What was typed: % or DT. */
+  remiseValeur: number | null;
+  /** Net total (gross − discount): what the client owes. */
   total: number;
   encaisse: number;
+};
+/** App settings (single row), edited by the admin. */
+export type Parametres = {
+  /** Highest discount a driver may give, in % of the sale. */
+  remiseMaxPct: number;
 };
 export type Cloture = {
   id: string;

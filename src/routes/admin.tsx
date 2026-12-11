@@ -13,6 +13,7 @@ import {
   Receipt,
   Factory,
   Users,
+  Settings,
   LogOut,
 } from "lucide-react";
 import {
@@ -53,6 +54,7 @@ const items = [
   { key: "depenses", url: "/admin/depenses", icon: Receipt },
   { key: "fournisseurs", url: "/admin/fournisseurs", icon: Factory },
   { key: "utilisateurs", url: "/admin/utilisateurs", icon: Users },
+  { key: "parametres", url: "/admin/parametres", icon: Settings },
 ] as const;
 
 function AdminLayout() {

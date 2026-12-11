@@ -19,6 +19,7 @@ import { Route as AdminCloturesRouteImport } from './routes/admin.clotures'
 import { Route as AdminDepensesRouteImport } from './routes/admin.depenses'
 import { Route as AdminDettesRouteImport } from './routes/admin.dettes'
 import { Route as AdminFournisseursRouteImport } from './routes/admin.fournisseurs'
+import { Route as AdminParametresRouteImport } from './routes/admin.parametres'
 import { Route as AdminPointsDeVenteRouteImport } from './routes/admin.points-de-vente'
 import { Route as AdminProduitsRouteImport } from './routes/admin.produits'
 import { Route as AdminStockRouteImport } from './routes/admin.stock'
@@ -78,6 +79,11 @@ const AdminDettesRoute = AdminDettesRouteImport.update({
 const AdminFournisseursRoute = AdminFournisseursRouteImport.update({
   id: '/fournisseurs',
   path: '/fournisseurs',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminParametresRoute = AdminParametresRouteImport.update({
+  id: '/parametres',
+  path: '/parametres',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPointsDeVenteRoute = AdminPointsDeVenteRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/admin/depenses': typeof AdminDepensesRoute
   '/admin/dettes': typeof AdminDettesRoute
   '/admin/fournisseurs': typeof AdminFournisseursRoute
+  '/admin/parametres': typeof AdminParametresRoute
   '/admin/points-de-vente': typeof AdminPointsDeVenteRoute
   '/admin/produits': typeof AdminProduitsRoute
   '/admin/stock': typeof AdminStockRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/admin/depenses': typeof AdminDepensesRoute
   '/admin/dettes': typeof AdminDettesRoute
   '/admin/fournisseurs': typeof AdminFournisseursRoute
+  '/admin/parametres': typeof AdminParametresRoute
   '/admin/points-de-vente': typeof AdminPointsDeVenteRoute
   '/admin/produits': typeof AdminProduitsRoute
   '/admin/stock': typeof AdminStockRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/admin/depenses': typeof AdminDepensesRoute
   '/admin/dettes': typeof AdminDettesRoute
   '/admin/fournisseurs': typeof AdminFournisseursRoute
+  '/admin/parametres': typeof AdminParametresRoute
   '/admin/points-de-vente': typeof AdminPointsDeVenteRoute
   '/admin/produits': typeof AdminProduitsRoute
   '/admin/stock': typeof AdminStockRoute
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/admin/depenses'
     | '/admin/dettes'
     | '/admin/fournisseurs'
+    | '/admin/parametres'
     | '/admin/points-de-vente'
     | '/admin/produits'
     | '/admin/stock'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/admin/depenses'
     | '/admin/dettes'
     | '/admin/fournisseurs'
+    | '/admin/parametres'
     | '/admin/points-de-vente'
     | '/admin/produits'
     | '/admin/stock'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/admin/depenses'
     | '/admin/dettes'
     | '/admin/fournisseurs'
+    | '/admin/parametres'
     | '/admin/points-de-vente'
     | '/admin/produits'
     | '/admin/stock'
@@ -341,6 +353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFournisseursRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/parametres': {
+      id: '/admin/parametres'
+      path: '/parametres'
+      fullPath: '/admin/parametres'
+      preLoaderRoute: typeof AdminParametresRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/points-de-vente': {
       id: '/admin/points-de-vente'
       path: '/points-de-vente'
@@ -421,6 +440,7 @@ interface AdminRouteChildren {
   AdminDepensesRoute: typeof AdminDepensesRoute
   AdminDettesRoute: typeof AdminDettesRoute
   AdminFournisseursRoute: typeof AdminFournisseursRoute
+  AdminParametresRoute: typeof AdminParametresRoute
   AdminPointsDeVenteRoute: typeof AdminPointsDeVenteRoute
   AdminProduitsRoute: typeof AdminProduitsRoute
   AdminStockRoute: typeof AdminStockRoute
@@ -436,6 +456,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminDepensesRoute: AdminDepensesRoute,
   AdminDettesRoute: AdminDettesRoute,
   AdminFournisseursRoute: AdminFournisseursRoute,
+  AdminParametresRoute: AdminParametresRoute,
   AdminPointsDeVenteRoute: AdminPointsDeVenteRoute,
   AdminProduitsRoute: AdminProduitsRoute,
   AdminStockRoute: AdminStockRoute,

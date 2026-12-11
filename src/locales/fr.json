@@ -96,6 +96,7 @@
     "depenses": "Dépenses",
     "fournisseurs": "Fournisseurs",
     "utilisateurs": "Utilisateurs",
+    "parametres": "Paramètres",
     "adminSpace": "Espace administrateur",
     "clients": "Clients",
     "monCamion": "Mon camion",
@@ -119,6 +120,7 @@
     "depenses": { "title": "Dépenses", "description": "Suivi des dépenses de l'entreprise." },
     "fournisseurs": { "title": "Fournisseurs", "description": "Annuaire des fournisseurs et achats." },
     "utilisateurs": { "title": "Utilisateurs", "description": "Comptes et rôles de l'équipe." },
+    "parametres": { "title": "Paramètres", "description": "Réglages de l'application : plafond des remises." },
     "livreur": { "title": "Espace livreur", "description": "Clients par zone, stock camion et ventes du livreur." },
     "clients": { "title": "Clients", "description": "Clients de la zone choisie." },
     "monCamion": { "title": "Mon camion", "description": "Stock actuel du camion." },
@@ -146,7 +148,8 @@
     "debts": "Dettes clients",
     "expensesMonth": "Dépenses (mois)",
     "salesOf": "Ventes de {{month}}",
-    "salesSeries": "Ventes"
+    "salesSeries": "Ventes",
+    "discountsMonth": "Remises (mois)"
   },
   "pdv": {
     "title": "Points de vente",
@@ -363,7 +366,21 @@
     "onCredit": "À crédit",
     "deductedFromDebt": "Déduit de la dette",
     "toastChoosePdv": "Choisissez un client",
-    "toastNeedProduct": "Ajoutez au moins un produit, ou saisissez un montant pour encaisser une dette"
+    "toastNeedProduct": "Ajoutez au moins un produit, ou saisissez un montant pour encaisser une dette",
+    "remise": "Remise",
+    "remiseAjouter": "Ajouter une remise",
+    "remiseRetirer": "Retirer la remise",
+    "remiseType": "Type de remise",
+    "remiseDT": "DT",
+    "remiseValeur": "Valeur de la remise",
+    "remiseMax": "Maximum autorisé : {{max}} %",
+    "remisePlafond": "Remise trop élevée : maximum {{max}} % de la vente.",
+    "remiseDepasseTotal": "La remise dépasse le total de la vente.",
+    "remiseInvalide": "Remise invalide.",
+    "remiseApercu": "{{brut}} − remise {{remise}}",
+    "sousTotal": "Sous-total",
+    "remisePct": "Remise ({{pct}} %)",
+    "totalNet": "Total net"
   },
   "cloture": {
     "title": "Clôture",
@@ -382,7 +399,18 @@
     "close": "Clôturer la caisse",
     "noOpenDay": "Aucune caisse ouverte : elle s'ouvre à la première vente ou au premier encaissement.",
     "toastJustify": "Justifiez l'écart de caisse",
-    "toastClosed": "Caisse clôturée"
+    "toastClosed": "Caisse clôturée",
+    "discountsGiven": "Remises accordées : {{amount}}",
+    "saleDiscount": "dont remise {{amount}}"
+  },
+  "parametres": {
+    "title": "Paramètres",
+    "subtitle": "Réglages valables pour toute l'équipe",
+    "remiseTitle": "Remises",
+    "remiseMax": "Remise maximale par vente",
+    "remiseMaxHint": "Les livreurs ne peuvent pas accorder plus que ce pourcentage du total d'une vente, que la remise soit saisie en % ou en DT. 0 = remises désactivées.",
+    "remiseMaxInvalide": "Indiquez un pourcentage entre 0 et 100.",
+    "toastSaved": "Paramètres enregistrés"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -427,6 +455,9 @@
     "noTruckAssigned": "Aucun camion ne vous est attribué : contactez l'administrateur.",
     "noOpenCashDay": "Aucune caisse ouverte à clôturer.",
     "zoneHasClients": "Des clients sont encore rattachés à cette zone : changez leur zone avant de l'archiver.",
+    "discountCap": "La remise dépasse le plafond autorisé de {{max}} %.",
+    "discountOverTotal": "La remise dépasse le total de la vente.",
+    "discountInvalid": "Remise invalide.",
     "invalidDriver": "Livreur invalide ou désactivé",
     "needProduct": "Ajoutez au moins un produit",
     "invalidSaleLine": "Ligne de vente invalide (quantité négative ou produit inconnu)",

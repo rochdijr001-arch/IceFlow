@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/
 import { supabase } from "./supabase";
 import i18n from "./i18n";
 import { edgeFunctionErrorMessage } from "./edge-errors";
+import type { RemiseType } from "./remise";
 import {
   type Achat,
   type Bon,
@@ -12,6 +13,7 @@ import {
   type Depense,
   type Fournisseur,
   type Journee,
+  type Parametres,
   type PointDeVente,
   type Produit,
   type Profile,
@@ -45,6 +47,7 @@ export const keys = {
   stock: ["stock"],
   journees: ["journees"],
   zones: ["zones"],
+  parametres: ["parametres"],
   bons: ["bons"],
   ventes: ["ventes"],
   paiements: ["paiements"],
@@ -580,13 +583,17 @@ export const useConfirmerReception = () =>
 // Ventes, paiements, clôtures
 // -----------------------------------------------------------------------------
 const VENTE_SELECT =
-  "id, numero, tournee_id, pdv_id, date, total, encaisse, vente_lignes(produit_id, qte, prix_unitaire)";
+  "id, numero, tournee_id, pdv_id, date, total, total_brut, remise_type, remise_valeur, remise_montant, encaisse, vente_lignes(produit_id, qte, prix_unitaire)";
 const mapVente = (v: Row): Vente => ({
   id: v.id,
   numero: v.numero,
   journeeId: v.tournee_id,
   pdvId: v.pdv_id,
   date: v.date,
+  totalBrut: num(v.total_brut ?? v.total),
+  remiseMontant: num(v.remise_montant),
+  remiseType: v.remise_type ?? null,
+  remiseValeur: v.remise_valeur == null ? null : num(v.remise_valeur),
   total: num(v.total),
   encaisse: num(v.encaisse),
   lignes: (v.vente_lignes ?? []).map((l: Row) => ({
@@ -647,10 +654,42 @@ export function usePaiementsJournee(journeeId: string | undefined) {
 export type VenteResult = {
   id: string;
   numero: number;
+  /** Net total. */
   total: number;
   encaisse: number;
   date: string;
+  total_brut: number;
+  remise_montant: number;
+  remise_type: RemiseType | null;
+  remise_valeur: number | null;
 };
+
+// -----------------------------------------------------------------------------
+// Paramètres (single row): discount cap…
+// -----------------------------------------------------------------------------
+export function useParametres() {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: keys.parametres,
+    queryFn: async (): Promise<Parametres> => {
+      const p = unwrap<Row>(await supabase.from("parametres").select("*").maybeSingle());
+      // Missing row (SQL step 2 not applied yet): no discount allowed
+      return { remiseMaxPct: p ? num(p.remise_max_pct) : 0 };
+    },
+  });
+  const save = useMutation({
+    mutationFn: async (p: Parametres) =>
+      ensureRows(
+        await supabase
+          .from("parametres")
+          .update({ remise_max_pct: p.remiseMaxPct })
+          .eq("id", true)
+          .select("id"),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.parametres }),
+  });
+  return { parametres: query.data ?? null, isLoading: query.isLoading, save: save.mutateAsync };
+}
 
 export function useEnregistrerVente() {
   const qc = useQueryClient();
@@ -661,15 +700,28 @@ export function useEnregistrerVente() {
       pdvId: string;
       lignes: { produitId: string; qte: number }[];
       encaisse: number;
-    }) =>
-      unwrap(
+      /** Discount as typed; the server computes the amount and checks the cap. */
+      remise: { type: RemiseType; valeur: number } | null;
+    }) => {
+      const r = unwrap<Row>(
         await supabase.rpc("enregistrer_vente", {
           p_pdv_id: v.pdvId,
           p_lignes: v.lignes.map((l) => ({ produit_id: l.produitId, qte: l.qte })),
           p_encaisse: v.encaisse,
           p_vente_id: v.venteId,
+          p_remise_type: v.remise?.type ?? null,
+          p_remise_valeur: v.remise?.valeur ?? null,
         }),
-      ) as VenteResult,
+      );
+      return {
+        ...r,
+        total: num(r.total),
+        encaisse: num(r.encaisse),
+        total_brut: num(r.total_brut ?? r.total),
+        remise_montant: num(r.remise_montant),
+        remise_valeur: r.remise_valeur == null ? null : num(r.remise_valeur),
+      } as VenteResult;
+    },
     onSuccess: () => {
       for (const k of [keys.ventes, keys.stock, keys.pdv, keys.journees, keys.paiements])
         qc.invalidateQueries({ queryKey: k });

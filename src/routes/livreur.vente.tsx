@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Minus, Plus, Snowflake } from "lucide-react";
+import { BadgePercent, Minus, Plus, Snowflake, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import {
   useEnregistrerPaiement,
   useEnregistrerVente,
   useMonCamion,
+  useParametres,
   usePointsDeVente,
   useProduits,
   useZones,
@@ -34,7 +35,9 @@ import {
 import { useFormat } from "@/lib/format";
 import { parseMoney, sumBy } from "@/lib/money";
 import { pageHead } from "@/lib/head";
+import { calculerRemise, type RemiseType } from "@/lib/remise";
 import { clientsDeLaZone, useZoneCourante } from "@/lib/zone";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/livreur/vente")({
   head: pageHead("vente"),
@@ -61,9 +64,14 @@ function Page() {
   const [zone, setZone] = useZoneCourante(zones);
   const vente = useEnregistrerVente();
   const paiement = useEnregistrerPaiement();
+  const { parametres } = useParametres();
   const [pdvId, setPdvId] = useState(search.pdv ?? "");
   const [qtes, setQtes] = useState<Record<string, number>>({});
   const [cash, setCash] = useState("");
+  // Discount: hidden behind one button, typed as % or DT
+  const [remiseOuverte, setRemiseOuverte] = useState(false);
+  const [remiseType, setRemiseType] = useState<RemiseType>("pourcentage");
+  const [remiseSaisie, setRemiseSaisie] = useState("");
   const [recu, setRecu] = useState<Recu | null>(null);
   // Same id for every retry of one sale: the server ignores duplicates (flaky mobile network).
   const [venteId, setVenteId] = useState(() => crypto.randomUUID());
@@ -72,7 +80,26 @@ function Page() {
   if (!camion) return <p className="text-muted-foreground">{t("livreur.noTruck")}</p>;
 
   // Amounts in dinars, rounded to the millime
-  const total = sumBy(produits, (p) => (qtes[p.id] ?? 0) * p.prix);
+  const brut = sumBy(produits, (p) => (qtes[p.id] ?? 0) * p.prix);
+  const maxPct = parametres?.remiseMaxPct ?? 0;
+  const remiseValeur = remiseSaisie === "" ? null : parseMoney(remiseSaisie);
+  const remiseSaisieInvalide = remiseSaisie !== "" && remiseValeur === null;
+  // Preview only: the server recomputes the discount and checks the cap
+  const remise = calculerRemise(brut, remiseType, remiseValeur, maxPct);
+  const total = remise.net;
+  const remiseErreur = remiseSaisieInvalide
+    ? t("vente.remiseInvalide")
+    : remise.erreur === "plafond"
+      ? t("vente.remisePlafond", { max: fmt.number(maxPct) })
+      : remise.erreur === "depasseTotal"
+        ? t("vente.remiseDepasseTotal")
+        : remise.erreur
+          ? t("vente.remiseInvalide")
+          : null;
+  const resetRemise = () => {
+    setRemiseSaisie("");
+    setRemiseOuverte(false);
+  };
   // null = the typed amount is not a valid number (never sent as NaN)
   const saisi = cash === "" ? null : parseMoney(cash);
   const cashInvalide = cash !== "" && saisi === null;
@@ -87,7 +114,7 @@ function Page() {
   const choisi = pointsDeVente.find((p) => p.id === pdvId);
   if (choisi && !pdvs.includes(choisi)) pdvs.unshift(choisi);
   // No products + cash entered = collecting an old debt
-  const encaissementSeul = total === 0 && (saisi ?? 0) > 0;
+  const encaissementSeul = brut === 0 && (saisi ?? 0) > 0;
   const pending = vente.isPending || paiement.isPending;
 
   const valider = () => {
@@ -109,6 +136,10 @@ function Page() {
               id: p.id,
               numero: 0,
               total: 0,
+              total_brut: 0,
+              remise_montant: 0,
+              remise_type: null,
+              remise_valeur: null,
               encaisse: montant,
               date: p.created_at,
               pdvId,
@@ -121,20 +152,32 @@ function Page() {
       );
       return;
     }
-    if (total === 0) {
+    if (brut === 0) {
       toast.error(t("vente.toastNeedProduct"));
+      return;
+    }
+    if (remiseErreur) {
+      toast.error(remiseErreur);
       return;
     }
     const lignes = produits
       .filter((p) => (qtes[p.id] ?? 0) > 0)
       .map((p) => ({ produitId: p.id, qte: qtes[p.id] ?? 0, prix: p.prix }));
     vente.mutate(
-      { venteId, pdvId, lignes, encaisse },
+      {
+        venteId,
+        pdvId,
+        lignes,
+        encaisse,
+        remise:
+          remise.montant > 0 && remiseValeur ? { type: remiseType, valeur: remiseValeur } : null,
+      },
       {
         onSuccess: (r) => {
           setRecu({ ...r, pdvId, lignes });
           setQtes({});
           setCash("");
+          resetRemise();
           setPdvId("");
           setVenteId(crypto.randomUUID());
         },
@@ -200,6 +243,80 @@ function Page() {
           );
         })}
       </div>
+      {/* Discount: one button, then % / DT and the value; capped by the admin setting */}
+      {maxPct > 0 &&
+        (remiseOuverte ? (
+          <Card className="mt-3 gap-3 p-3" data-testid="remise">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-medium">
+                <BadgePercent className="size-5 text-primary" />
+                {t("vente.remise")}
+              </span>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-10"
+                aria-label={t("vente.remiseRetirer")}
+                onClick={resetRemise}
+              >
+                <X className="size-5" />
+              </Button>
+            </div>
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+              <div
+                role="radiogroup"
+                aria-label={t("vente.remiseType")}
+                className="flex rounded-lg border p-0.5"
+                dir="ltr"
+              >
+                {(["pourcentage", "montant"] as const).map((ty) => (
+                  <button
+                    key={ty}
+                    type="button"
+                    role="radio"
+                    aria-checked={remiseType === ty}
+                    onClick={() => setRemiseType(ty)}
+                    className={cn(
+                      "h-10 min-w-12 rounded-md px-3 text-base font-semibold",
+                      remiseType === ty
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {ty === "pourcentage" ? "%" : t("vente.remiseDT")}
+                  </button>
+                ))}
+              </div>
+              <Input
+                aria-label={t("vente.remiseValeur")}
+                type="number"
+                step={remiseType === "pourcentage" ? "0.5" : "0.001"}
+                min="0"
+                inputMode="decimal"
+                className="h-11 text-lg"
+                value={remiseSaisie}
+                onChange={(e) => setRemiseSaisie(e.target.value)}
+              />
+            </div>
+            {remiseErreur ? (
+              <p className="text-sm text-destructive">{remiseErreur}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("vente.remiseMax", { max: fmt.number(maxPct) })}
+              </p>
+            )}
+          </Card>
+        ) : (
+          <Button
+            variant="outline"
+            size="lg"
+            className="mt-3 h-12 w-full"
+            onClick={() => setRemiseOuverte(true)}
+          >
+            <BadgePercent className="size-5" />
+            {t("vente.remiseAjouter")}
+          </Button>
+        ))}
       <div className="fixed inset-x-0 bottom-16 z-10 border-t bg-card/95 p-4 backdrop-blur">
         <div className="mx-auto grid max-w-lg gap-3">
           <div className="grid grid-cols-2 items-end gap-3">
@@ -208,6 +325,14 @@ function Page() {
               <div className="font-display text-2xl font-semibold text-primary" data-testid="total">
                 {fmt.money(total)}
               </div>
+              {remise.montant > 0 && !remise.erreur && (
+                <div className="text-xs text-muted-foreground" data-testid="remise-apercu">
+                  {t("vente.remiseApercu", {
+                    brut: fmt.money(brut),
+                    remise: fmt.money(remise.montant),
+                  })}
+                </div>
+              )}
             </div>
             <div className="grid gap-1">
               <Label htmlFor="cash" className="text-xs">
@@ -274,8 +399,24 @@ function Page() {
                   ))}
                 </div>
               )}
+              {recu.remise_montant > 0 && (
+                <>
+                  <div className="flex justify-between">
+                    <span>{t("vente.sousTotal")}</span>
+                    <span>{fmt.money(recu.total_brut)}</span>
+                  </div>
+                  <div className="flex justify-between text-success">
+                    <span>
+                      {recu.remise_type === "pourcentage" && recu.remise_valeur !== null
+                        ? t("vente.remisePct", { pct: fmt.number(recu.remise_valeur) })
+                        : t("vente.remise")}
+                    </span>
+                    <span>−{fmt.money(recu.remise_montant)}</span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between font-semibold">
-                <span>{t("common.total")}</span>
+                <span>{recu.remise_montant > 0 ? t("vente.totalNet") : t("common.total")}</span>
                 <span>{fmt.money(recu.total)}</span>
               </div>
               <div className="flex justify-between">
