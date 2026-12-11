@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
+import { ReceptionBons } from "@/components/ReceptionBons";
 import { useMonCamion, useProduits } from "@/lib/queries";
 import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/livreur/camion")({
   head: pageHead("monCamion"),
+  // Truck stock and loadings to receive (the former « Réception » tab)
   component: Page,
 });
 
@@ -23,6 +25,9 @@ function Page() {
     <div>
       <h1 className="font-display text-2xl font-semibold">{t("livreur.monCamion")}</h1>
       <p className="mb-4 text-sm text-muted-foreground">{camion.nom}</p>
+      {/* Loadings to receive first: confirming one is the only action on this tab */}
+      <ReceptionBons />
+      <h2 className="mb-3 font-display text-lg font-semibold">{t("livreur.stock")}</h2>
       <Card className="mb-4 bg-gradient-ice p-4 text-primary-foreground shadow-ice">
         <span className="text-sm opacity-80">{t("livreur.stockValue")}</span>
         <span className="font-display text-2xl font-semibold">{fmt.money(valeur)}</span>

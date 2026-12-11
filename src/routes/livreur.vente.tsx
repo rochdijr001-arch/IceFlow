@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BadgePercent, Minus, Plus, Snowflake, X } from "lucide-react";
+import { BadgePercent, Minus, Plus, Snowflake, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,35 +15,28 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ZoneChips } from "@/components/ZoneChips";
-import {
   useEnregistrerPaiement,
   useEnregistrerVente,
   useMonCamion,
   useParametres,
   usePointsDeVente,
   useProduits,
-  useZones,
   type VenteResult,
 } from "@/lib/queries";
 import { useFormat } from "@/lib/format";
 import { parseMoney, sumBy } from "@/lib/money";
 import { pageHead } from "@/lib/head";
 import { calculerRemise, type RemiseType } from "@/lib/remise";
-import { clientsDeLaZone, useZoneCourante } from "@/lib/zone";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/livreur/vente")({
   head: pageHead("vente"),
-  // ?pdv=<id>: opened from the client list with that client already chosen
+  // ?pdv=<id>: always opened from the client list (Vente tab) with the client chosen
   validateSearch: (s: Record<string, unknown>): { pdv?: string } =>
     typeof s["pdv"] === "string" && s["pdv"] ? { pdv: s["pdv"] } : {},
+  beforeLoad: ({ search }) => {
+    if (!search.pdv) throw redirect({ to: "/livreur" });
+  },
   component: Page,
 });
 
@@ -60,12 +53,11 @@ function Page() {
   const { camion, isLoading } = useMonCamion(profile.id);
   const { rows: produits } = useProduits();
   const { rows: pointsDeVente } = usePointsDeVente();
-  const { rows: zones } = useZones();
-  const [zone, setZone] = useZoneCourante(zones);
+  const navigate = useNavigate();
   const vente = useEnregistrerVente();
   const paiement = useEnregistrerPaiement();
   const { parametres } = useParametres();
-  const [pdvId, setPdvId] = useState(search.pdv ?? "");
+  const pdvId = search.pdv ?? "";
   const [qtes, setQtes] = useState<Record<string, number>>({});
   const [cash, setCash] = useState("");
   // Discount: hidden behind one button, typed as % or DT
@@ -109,13 +101,16 @@ function Page() {
       ...q,
       [id]: Math.min(camion.stock[id] ?? 0, Math.max(0, (q[id] ?? 0) + d)),
     }));
-  // Clients of the chosen zone; the selected client stays listed even after a zone change
-  const pdvs = clientsDeLaZone(pointsDeVente, zone);
   const choisi = pointsDeVente.find((p) => p.id === pdvId);
-  if (choisi && !pdvs.includes(choisi)) pdvs.unshift(choisi);
   // No products + cash entered = collecting an old debt
   const encaissementSeul = brut === 0 && (saisi ?? 0) > 0;
   const pending = vente.isPending || paiement.isPending;
+
+  // After the receipt, back to the client list for the next client
+  const fermerRecu = () => {
+    setRecu(null);
+    navigate({ to: "/livreur" });
+  };
 
   const valider = () => {
     if (!pdvId) {
@@ -146,7 +141,6 @@ function Page() {
               lignes: [],
             });
             setCash("");
-            setPdvId("");
           },
         },
       );
@@ -178,7 +172,6 @@ function Page() {
           setQtes({});
           setCash("");
           resetRemise();
-          setPdvId("");
           setVenteId(crypto.randomUUID());
         },
       },
@@ -187,23 +180,27 @@ function Page() {
 
   return (
     <div className="pb-36">
-      <h1 className="mb-4 font-display text-2xl font-semibold">{t("vente.title")}</h1>
-      <ZoneChips zones={zones} clients={pointsDeVente} value={zone} onChange={setZone} />
-      <div className="mb-4 grid gap-1.5">
-        <Label htmlFor="pdv">{t("vente.pdv")}</Label>
-        <Select value={pdvId} onValueChange={setPdvId}>
-          <SelectTrigger id="pdv" className="h-11 bg-card">
-            <SelectValue placeholder={t("vente.choosePdv")} />
-          </SelectTrigger>
-          <SelectContent>
-            {pdvs.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.nom}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <h1 className="sr-only">{t("vente.title")}</h1>
+      {/* The client chosen in the list; one tap goes back to the list to change it */}
+      <Card className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground">{t("vente.pdv")}</div>
+          <div className="truncate font-display text-lg font-semibold" data-testid="client">
+            {choisi?.nom ?? "…"}
+          </div>
+          {choisi && choisi.solde > 0 && (
+            <div className="text-xs text-destructive">
+              {t("livreur.balanceDue", { amount: fmt.money(choisi.solde) })}
+            </div>
+          )}
+        </div>
+        <Button asChild variant="outline" className="h-11">
+          <Link to="/livreur">
+            <Users className="size-4" />
+            {t("livreur.changeClient")}
+          </Link>
+        </Button>
+      </Card>
       <div className="grid gap-2">
         {produits.map((p) => {
           const q = qtes[p.id] ?? 0;
@@ -368,7 +365,7 @@ function Page() {
           </Button>
         </div>
       </div>
-      <Dialog open={!!recu} onOpenChange={(o) => !o && setRecu(null)}>
+      <Dialog open={!!recu} onOpenChange={(o) => !o && fermerRecu()}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -438,7 +435,7 @@ function Page() {
             </div>
           )}
           <DialogFooter>
-            <Button onClick={() => setRecu(null)}>{t("common.close")}</Button>
+            <Button onClick={fermerRecu}>{t("common.close")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

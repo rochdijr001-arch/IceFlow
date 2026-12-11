@@ -10,7 +10,6 @@ import {
   login,
   nowIso,
   one,
-  pick,
   solde,
   stockQte,
   userId,
@@ -183,8 +182,9 @@ test.describe.serial("Livreur : zone, vente, dette, clôture de caisse → valid
     const solde2 = await solde(client2);
     expect(solde2).toBe(5000);
     await login(page, acc("livreur1"), "/livreur");
-    await page.getByRole("link", { name: "Vente", exact: true }).click();
-    await pick(page, "Client", "TEST Client 2");
+    // Vente tab = client list; the client is chosen there, then products / cash
+    await page.getByRole("link", { name: /TEST Client 2/ }).click();
+    await expect(page.getByTestId("client")).toHaveText("TEST Client 2");
     await page.getByLabel("Montant encaissé (DT)").fill("2000");
     await page.getByRole("button", { name: "Encaisser la dette" }).click();
     const recu = page.getByRole("dialog");

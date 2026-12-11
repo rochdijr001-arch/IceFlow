@@ -346,7 +346,11 @@
     "newSale": "بيع جديد",
     "monCamion": "شاحنتي",
     "noTruck": "لا توجد شاحنة مخصَّصة لك.",
-    "stockValue": "قيمة المخزون"
+    "stockValue": "قيمة المخزون",
+    "chooseClient": "اختر العميل الذي ستخدمه.",
+    "changeClient": "تغيير العميل",
+    "stock": "مخزون الشاحنة",
+    "loadings": "شحنات للاستلام"
   },
   "vente": {
     "title": "بيع جديد",

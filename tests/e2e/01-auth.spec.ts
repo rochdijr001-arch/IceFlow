@@ -16,7 +16,7 @@ test.describe("Connexion et accès par rôle", () => {
       "/admin",
       "/admin/stock",
       "/livreur",
-      "/livreur/reception",
+      "/livreur/camion",
       "/livreur/vente",
     ]) {
       await page.goto(path);
@@ -28,7 +28,7 @@ test.describe("Connexion et accès par rôle", () => {
   test("admin : redirigé vers /admin, espace livreur interdit", async ({ page }) => {
     await login(page, ADMIN, "/admin");
     await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
-    for (const path of ["/livreur", "/livreur/reception"]) {
+    for (const path of ["/livreur", "/livreur/camion"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/admin$/);
     }

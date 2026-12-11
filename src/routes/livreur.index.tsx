@@ -5,13 +5,14 @@ import { MapPin, Phone, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ZoneChips } from "@/components/ZoneChips";
-import { useMonCamion, usePointsDeVente, useZones } from "@/lib/queries";
+import { usePointsDeVente, useZones } from "@/lib/queries";
 import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 import { clientsDeLaZone, useZoneCourante } from "@/lib/zone";
 
 export const Route = createFileRoute("/livreur/")({
-  head: pageHead("clients"),
+  // Vente tab, step 1: pick the zone and the client; tapping a client opens the sale
+  head: pageHead("vente"),
   component: Page,
 });
 
@@ -21,8 +22,6 @@ const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLow
 function Page() {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const { profile } = Route.useRouteContext();
-  const { camion } = useMonCamion(profile.id);
   const { rows: clients, isLoading } = usePointsDeVente();
   const { rows: zones } = useZones();
   const [zone, setZone] = useZoneCourante(zones);
@@ -38,8 +37,8 @@ function Page() {
   return (
     <div>
       <div className="mb-3">
-        <h1 className="font-display text-2xl font-semibold">{t("livreur.clients")}</h1>
-        {camion && <p className="truncate text-sm text-muted-foreground">{camion.nom}</p>}
+        <h1 className="font-display text-2xl font-semibold">{t("vente.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("livreur.chooseClient")}</p>
       </div>
       <ZoneChips zones={zones} clients={clients} value={zone} onChange={setZone} />
       <div className="relative mb-3">

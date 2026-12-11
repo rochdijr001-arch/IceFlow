@@ -346,7 +346,11 @@
     "newSale": "Nouvelle vente",
     "monCamion": "Mon camion",
     "noTruck": "Aucun camion assigné.",
-    "stockValue": "Valeur du stock"
+    "stockValue": "Valeur du stock",
+    "chooseClient": "Choisissez le client à servir.",
+    "changeClient": "Changer de client",
+    "stock": "Stock du camion",
+    "loadings": "Chargements à recevoir"
   },
   "vente": {
     "title": "Nouvelle vente",

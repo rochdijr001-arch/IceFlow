@@ -137,27 +137,25 @@ test.describe("Interface en arabe (RTL)", () => {
 
     await arabic(page);
     await login(page, acc("livreur4"), "/livreur");
-    await expectArabicPage(page, "clients");
-    // Bottom navigation mirrored: the first tab (clients) is the rightmost one
+    await expectArabicPage(page, "vente");
+    // Three tabs, mirrored: the first tab (vente) is the rightmost one
     const tabs = page.getByRole("navigation", { name: ar.nav.livreurNav }).getByRole("link");
     const first = (await tabs.first().boundingBox())!;
     const last = (await tabs.last().boundingBox())!;
     expect(first.x).toBeGreaterThan(last.x);
-    await page.screenshot({ path: testInfo.outputPath("ar-livreur-clients.png") });
+    await page.screenshot({ path: testInfo.outputPath("ar-livreur-vente-clients.png") });
 
+    await expect(tabs).toHaveCount(3);
     await tabs.nth(1).click();
     await expectArabicPage(page, "monCamion");
+    await page.screenshot({ path: testInfo.outputPath("ar-livreur-camion.png") });
     await tabs.nth(2).click();
-    await expectArabicPage(page, "reception");
-    await page.screenshot({ path: testInfo.outputPath("ar-livreur-reception.png") });
-    await tabs.nth(4).click();
     await expectArabicPage(page, "cloture");
 
     // A sale priced in millimes: 3 × 0,755 = 2,265 د.ت
-    await tabs.nth(3).click();
+    await tabs.nth(0).click();
+    await page.getByRole("link", { name: /TEST Client 3/ }).click();
     await expectArabicPage(page, "vente");
-    await page.getByLabel(ar.vente.pdv, { exact: true }).click();
-    await page.getByRole("option", { name: "TEST Client 3" }).click();
     for (let i = 0; i < 3; i++)
       await page.getByRole("button", { name: `زيادة E2E Millimes` }).click();
     await expect(page.getByTestId("total")).toHaveText(money(2.265, "ar"));

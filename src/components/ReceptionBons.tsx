@@ -1,4 +1,3 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2 } from "lucide-react";
@@ -10,17 +9,13 @@ import { StatusBadge } from "@/components/CrudPage";
 import { useBons, useCamions, useConfirmerReception, useProduits } from "@/lib/queries";
 import { canDriverConfirm, invalidReceived, shortLines } from "@/lib/chargement";
 import type { Bon } from "@/lib/types";
-import { useFormat } from "@/lib/format";
-import { pageHead } from "@/lib/head";
+import { addDays, jourTunis, useFormat } from "@/lib/format";
 
-export const Route = createFileRoute("/livreur/reception")({
-  head: pageHead("reception"),
-  component: Page,
-});
-
-// The admin creates and approves the slip (depot stock reserved); the driver counts what reached
-// the truck and confirms. RLS returns only non-draft slips of the driver's trucks.
-function Page() {
+// Shown on the driver's « Camion » tab. The admin creates and approves the slip (depot stock
+// reserved); the driver counts what reached the truck and confirms. RLS returns only non-draft
+// slips of the driver's trucks. To keep the tab short, finished slips (received, refused,
+// cancelled) only stay listed for today and yesterday.
+export function ReceptionBons() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { bons, isLoading } = useBons();
@@ -61,16 +56,22 @@ function Page() {
       },
     });
   };
+  const depuis = addDays(jourTunis(), -1);
+  const visibles = bons.filter(
+    (b) => b.statut === "approved" || b.statut === "pending_admin_approval" || b.date >= depuis,
+  );
   // Approved slips first (action needed), then the others
-  const ordered = [...bons].sort(
+  const ordered = [...visibles].sort(
     (a, b) => Number(b.statut === "approved") - Number(a.statut === "approved"),
   );
   return (
-    <div>
-      <h1 className="font-display text-2xl font-semibold">{t("reception.title")}</h1>
-      <p className="mb-4 text-sm text-muted-foreground">{t("reception.subtitle")}</p>
+    <section className="mb-6" aria-labelledby="reception-title">
+      <h2 id="reception-title" className="font-display text-lg font-semibold">
+        {t("reception.title")}
+      </h2>
+      <p className="mb-3 text-sm text-muted-foreground">{t("reception.subtitle")}</p>
       <div className="grid gap-4">
-        {!isLoading && bons.length === 0 && (
+        {!isLoading && visibles.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("reception.empty")}</p>
         )}
         {ordered.map((raw) => {
@@ -163,6 +164,6 @@ function Page() {
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

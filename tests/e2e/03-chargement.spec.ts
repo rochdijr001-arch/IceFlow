@@ -54,10 +54,10 @@ async function creerBon(
   return bon;
 }
 
-/** The driver of the truck (TEST Camion N → livreurN) opens the reception page. */
+/** The driver of the truck (TEST Camion N → livreurN) opens the Camion tab (loadings to receive). */
 async function reception(page: Page, driver: "livreur1" | "livreur2" | "livreur3") {
   await login(page, acc(driver), "/livreur");
-  await page.goto("/livreur/reception");
+  await page.getByRole("link", { name: "Mon camion", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Réception du chargement" })).toBeVisible();
 }
 

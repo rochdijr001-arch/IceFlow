@@ -14,9 +14,11 @@ Deux rôles seulement :
 - **Administrateur** (propriétaire) : tableau de bord, points de vente, produits, stock, camions,
   zones, chargements (création des bons dépôt → camion, décision sur les écarts), clôtures,
   dettes clients, dépenses, fournisseurs, utilisateurs.
-- **Livreur** : choisit une zone (modifiable à tout moment) et voit les clients de cette zone ;
-  son camion, réception des chargements (le stock passe du dépôt au camion à cette confirmation),
-  ventes, encaissement de dettes, clôture de caisse. Sa « journée de caisse » s'ouvre toute seule
+- **Livreur** : trois onglets seulement.
+  **Vente** : il choisit une zone (modifiable à tout moment), touche un client de la liste, puis
+  saisit les quantités, une remise éventuelle et le montant encaissé (ou encaisse une ancienne dette).
+  **Camion** : les chargements à recevoir (le stock passe du dépôt au camion à la confirmation)
+  et le stock du camion. **Clôture** : clôture de caisse. Sa « journée de caisse » s'ouvre toute seule
   à la première vente ou au premier encaissement, et se ferme par la clôture.
 
 ## Stack
