@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus, Snowflake } from "lucide-react";
@@ -21,20 +21,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ZoneChips } from "@/components/ZoneChips";
 import {
   useEnregistrerPaiement,
   useEnregistrerVente,
+  useMonCamion,
   usePointsDeVente,
   useProduits,
-  useTourneeLivreur,
+  useZones,
   type VenteResult,
 } from "@/lib/queries";
 import { useFormat } from "@/lib/format";
 import { parseMoney, sumBy } from "@/lib/money";
 import { pageHead } from "@/lib/head";
+import { clientsDeLaZone, useZoneCourante } from "@/lib/zone";
 
 export const Route = createFileRoute("/livreur/vente")({
   head: pageHead("vente"),
+  // ?pdv=<id>: opened from the client list with that client already chosen
+  validateSearch: (s: Record<string, unknown>): { pdv?: string } =>
+    typeof s["pdv"] === "string" && s["pdv"] ? { pdv: s["pdv"] } : {},
   component: Page,
 });
 
@@ -47,29 +53,23 @@ function Page() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { profile } = Route.useRouteContext();
-  const { tournee: tr, camion, isLoading } = useTourneeLivreur(profile.id);
+  const search = Route.useSearch();
+  const { camion, isLoading } = useMonCamion(profile.id);
   const { rows: produits } = useProduits();
   const { rows: pointsDeVente } = usePointsDeVente();
+  const { rows: zones } = useZones();
+  const [zone, setZone] = useZoneCourante(zones);
   const vente = useEnregistrerVente();
   const paiement = useEnregistrerPaiement();
-  const [pdvId, setPdvId] = useState("");
+  const [pdvId, setPdvId] = useState(search.pdv ?? "");
   const [qtes, setQtes] = useState<Record<string, number>>({});
   const [cash, setCash] = useState("");
   const [recu, setRecu] = useState<Recu | null>(null);
   // Same id for every retry of one sale: the server ignores duplicates (flaky mobile network).
   const [venteId, setVenteId] = useState(() => crypto.randomUUID());
   if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
-  if (!tr || !camion)
-    return <p className="text-muted-foreground">{t("livreur.noActiveTournee")}</p>;
-  if (tr.statut === "Terminée")
-    return (
-      <p className="text-muted-foreground">
-        {t("vente.closed")}{" "}
-        <Link to="/livreur/cloture" className="text-primary underline">
-          {t("vente.seeSummary")}
-        </Link>
-      </p>
-    );
+  // The server opens the cash day at the first sale, on the driver's truck
+  if (!camion) return <p className="text-muted-foreground">{t("livreur.noTruck")}</p>;
 
   // Amounts in dinars, rounded to the millime
   const total = sumBy(produits, (p) => (qtes[p.id] ?? 0) * p.prix);
@@ -82,8 +82,11 @@ function Page() {
       ...q,
       [id]: Math.min(camion.stock[id] ?? 0, Math.max(0, (q[id] ?? 0) + d)),
     }));
-  const pdvs = tr.pdvIds.map((id) => pointsDeVente.find((p) => p.id === id)).filter((p) => !!p);
-  // No products + cash entered = collecting an old debt on this tournée
+  // Clients of the chosen zone; the selected client stays listed even after a zone change
+  const pdvs = clientsDeLaZone(pointsDeVente, zone);
+  const choisi = pointsDeVente.find((p) => p.id === pdvId);
+  if (choisi && !pdvs.includes(choisi)) pdvs.unshift(choisi);
+  // No products + cash entered = collecting an old debt
   const encaissementSeul = total === 0 && (saisi ?? 0) > 0;
   const pending = vente.isPending || paiement.isPending;
 
@@ -99,7 +102,7 @@ function Page() {
     if (encaissementSeul) {
       const montant = saisi ?? 0;
       paiement.mutate(
-        { pdvId, montant, tourneeId: tr.id },
+        { pdvId, montant },
         {
           onSuccess: (p) => {
             setRecu({
@@ -126,7 +129,7 @@ function Page() {
       .filter((p) => (qtes[p.id] ?? 0) > 0)
       .map((p) => ({ produitId: p.id, qte: qtes[p.id] ?? 0, prix: p.prix }));
     vente.mutate(
-      { venteId, tourneeId: tr.id, pdvId, lignes, encaisse },
+      { venteId, pdvId, lignes, encaisse },
       {
         onSuccess: (r) => {
           setRecu({ ...r, pdvId, lignes });
@@ -142,6 +145,7 @@ function Page() {
   return (
     <div className="pb-36">
       <h1 className="mb-4 font-display text-2xl font-semibold">{t("vente.title")}</h1>
+      <ZoneChips zones={zones} clients={pointsDeVente} value={zone} onChange={setZone} />
       <div className="mb-4 grid gap-1.5">
         <Label htmlFor="pdv">{t("vente.pdv")}</Label>
         <Select value={pdvId} onValueChange={setPdvId}>

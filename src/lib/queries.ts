@@ -11,12 +11,13 @@ import {
   type Cloture,
   type Depense,
   type Fournisseur,
+  type Journee,
   type PointDeVente,
   type Produit,
   type Profile,
-  type Tournee,
   type Utilisateur,
   type Vente,
+  type Zone,
 } from "./types";
 
 // Untyped client (no generated Database types): rows are mapped explicitly below.
@@ -42,7 +43,8 @@ export const keys = {
   produits: ["produits"],
   camions: ["camions"],
   stock: ["stock"],
-  tournees: ["tournees"],
+  journees: ["journees"],
+  zones: ["zones"],
   bons: ["bons"],
   ventes: ["ventes"],
   paiements: ["paiements"],
@@ -111,6 +113,7 @@ const mapPdv = (r: Row): PointDeVente => ({
   responsable: r.responsable,
   telephone: r.telephone,
   adresse: r.adresse,
+  zoneId: r.zone_id ?? "",
   solde: num(r.solde),
 });
 export const usePointsDeVente = () =>
@@ -125,8 +128,19 @@ export const usePointsDeVente = () =>
       responsable: r.responsable,
       telephone: r.telephone,
       adresse: r.adresse,
+      zone_id: r.zoneId || null,
       ...(r.id ? {} : { solde: num(r.solde) }),
     }),
+  });
+
+/** Delivery zones managed by the admin (Monastir, Sousse…); drivers filter clients by zone. */
+export const useZones = () =>
+  useArchivableTable<Zone>({
+    table: "zones",
+    key: keys.zones,
+    order: "nom",
+    map: (r) => ({ id: r.id, nom: r.nom, nomAr: r.nom_ar ?? "" }),
+    toDb: (r) => ({ nom: r.nom.trim(), nom_ar: (r.nomAr ?? "").trim() }),
   });
 
 /** Clients that owe money, archived ones included (their debt is still due). */
@@ -355,103 +369,56 @@ export const useEnregistrerAchat = () =>
   );
 
 // -----------------------------------------------------------------------------
-// Tournées
+// Journée de caisse du livreur (table « tournees ») : ouverte par le serveur à la première
+// vente ou au premier encaissement, fermée par la clôture. Jamais créée depuis l'app.
 // -----------------------------------------------------------------------------
-const TOURNEE_SELECT =
-  "id, date, statut, camion_id, livreur_id, livreur:profiles!tournees_livreur_id_fkey(nom), tournee_pdv(pdv_id, ordre)";
-const mapTournee = (t: Row): Tournee => ({
+const mapJournee = (t: Row): Journee => ({
   id: t.id,
   date: t.date,
   statut: t.statut,
   camionId: t.camion_id,
   livreurId: t.livreur_id,
-  livreur: t.livreur?.nom ?? "",
-  pdvIds: [...(t.tournee_pdv ?? [])]
-    .sort((a: Row, b: Row) => a.ordre - b.ordre)
-    .map((x: Row) => x.pdv_id),
 });
 
-export function useTournees() {
-  const qc = useQueryClient();
+/**
+ * The signed-in driver's cash day: the open one (oldest first, as the server picks it),
+ * else the latest closed one (to show its closing summary); null before the first sale.
+ */
+export function useMaJournee(livreurId: string) {
   const query = useQuery({
-    queryKey: keys.tournees,
-    queryFn: async () =>
-      unwrap(
-        await supabase
-          .from("tournees")
-          .select(TOURNEE_SELECT)
-          .eq("archived", false)
-          .order("date", { ascending: false }),
-      ).map(mapTournee),
-  });
-  const invalidate = () => qc.invalidateQueries({ queryKey: keys.tournees });
-  const save = useMutation({
-    // One transaction server-side: tournée + ordered points de vente
-    mutationFn: async (t: Omit<Tournee, "livreur" | "date"> & { date?: string }) =>
-      unwrap(
-        await supabase.rpc("enregistrer_tournee", {
-          p_id: t.id || null,
-          p_camion_id: t.camionId,
-          p_livreur_id: t.livreurId,
-          p_statut: t.statut,
-          p_pdv_ids: t.pdvIds,
-          p_date: t.date || null,
-        }),
-      ),
-    onSuccess: invalidate,
-  });
-  // A planned tournée is deleted; one with history is archived.
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const deleted = unwrap(
-        await supabase
-          .from("tournees")
-          .delete()
-          .eq("id", id)
-          .eq("statut", "Planifiée")
-          .select("id"),
-      );
-      if (!deleted.length)
-        ensureRows(
-          await supabase.from("tournees").update({ archived: true }).eq("id", id).select("id"),
-        );
-    },
-    onSuccess: invalidate,
-  });
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isLoading,
-    save: save.mutateAsync,
-    remove: remove.mutate,
-  };
-}
-
-/** The signed-in driver's current tournée: the latest unfinished one, else the latest one. */
-export function useMaTournee(livreurId: string) {
-  const query = useQuery({
-    queryKey: [...keys.tournees, "mine", livreurId],
+    queryKey: [...keys.journees, "mine", livreurId],
     queryFn: async () => {
       const rows = unwrap(
         await supabase
           .from("tournees")
-          .select(TOURNEE_SELECT)
+          .select("id, date, statut, camion_id, livreur_id, created_at")
           .eq("livreur_id", livreurId)
           .eq("archived", false)
           .order("date", { ascending: false })
+          .order("created_at", { ascending: false })
           .limit(10),
-      ).map(mapTournee);
-      return rows.find((t) => t.statut !== "Terminée") ?? rows[0] ?? null;
+      ).map(mapJournee);
+      // Rows are newest first: the oldest open day is the last open one
+      const ouvertes = rows.filter((t) => t.statut !== "Terminée");
+      return ouvertes[ouvertes.length - 1] ?? rows[0] ?? null;
     },
   });
-  return { tournee: query.data ?? null, isLoading: query.isLoading };
+  return { journee: query.data ?? null, isLoading: query.isLoading };
 }
 
-/** Driver pages: current tournée + its truck (with stock). */
-export function useTourneeLivreur(livreurId: string) {
-  const { tournee, isLoading } = useMaTournee(livreurId);
+/**
+ * Driver pages: the truck sales are taken from — the open cash day's truck, else the truck
+ * assigned to the driver — with its stock.
+ */
+export function useMonCamion(livreurId: string) {
+  const { journee, isLoading } = useMaJournee(livreurId);
   const { camions, isLoading: camionsLoading } = useCamions();
-  const camion = camions.find((c) => c.id === tournee?.camionId) ?? null;
-  return { tournee, camion, isLoading: isLoading || camionsLoading };
+  const ouverte = journee && journee.statut !== "Terminée" ? journee : null;
+  const camion =
+    camions.find((c) => c.id === ouverte?.camionId) ??
+    camions.find((c) => c.livreurId === livreurId) ??
+    null;
+  return { journee, camion, isLoading: isLoading || camionsLoading };
 }
 
 // -----------------------------------------------------------------------------
@@ -617,7 +584,7 @@ const VENTE_SELECT =
 const mapVente = (v: Row): Vente => ({
   id: v.id,
   numero: v.numero,
-  tourneeId: v.tournee_id,
+  journeeId: v.tournee_id,
   pdvId: v.pdv_id,
   date: v.date,
   total: num(v.total),
@@ -629,17 +596,17 @@ const mapVente = (v: Row): Vente => ({
   })),
 });
 
-/** Sales since a date (admin dashboard) or for one tournée (driver). */
-export function useVentes(filter: { depuis: string } | { tourneeId: string | undefined }) {
+/** Sales since a date (admin dashboard) or for one cash day (driver). */
+export function useVentes(filter: { depuis: string } | { journeeId: string | undefined }) {
   const query = useQuery({
     queryKey: [...keys.ventes, filter],
-    enabled: !("tourneeId" in filter) || !!filter.tourneeId,
+    enabled: !("journeeId" in filter) || !!filter.journeeId,
     queryFn: async () => {
       let q = supabase.from("ventes").select(VENTE_SELECT).order("date");
       q =
         "depuis" in filter
           ? q.gte("date", filter.depuis)
-          : q.eq("tournee_id", filter.tourneeId as string);
+          : q.eq("tournee_id", filter.journeeId as string);
       return unwrap(await q).map(mapVente);
     },
   });
@@ -657,17 +624,17 @@ export function usePaiementsDepuis(depuis: string) {
   return { paiements: query.data ?? [], isLoading: query.isLoading };
 }
 
-/** Cash collected on a tournée (sales + old debts): what the driver must hand in. */
-export function usePaiementsTournee(tourneeId: string | undefined) {
+/** Cash collected on a cash day (sales + old debts): what the driver must hand in. */
+export function usePaiementsJournee(journeeId: string | undefined) {
   const query = useQuery({
-    queryKey: [...keys.paiements, "tournee", tourneeId],
-    enabled: !!tourneeId,
+    queryKey: [...keys.paiements, "journee", journeeId],
+    enabled: !!journeeId,
     queryFn: async () =>
       unwrap(
         await supabase
           .from("paiements")
           .select("montant, mode, vente_id")
-          .eq("tournee_id", tourneeId as string),
+          .eq("tournee_id", journeeId as string),
       ).map((p: Row) => ({
         montant: num(p.montant),
         mode: p.mode as string,
@@ -688,16 +655,15 @@ export type VenteResult = {
 export function useEnregistrerVente() {
   const qc = useQueryClient();
   return useMutation({
+    // The server picks (or opens) the driver's cash day and truck
     mutationFn: async (v: {
       venteId: string;
-      tourneeId: string;
       pdvId: string;
       lignes: { produitId: string; qte: number }[];
       encaisse: number;
     }) =>
       unwrap(
         await supabase.rpc("enregistrer_vente", {
-          p_tournee_id: v.tourneeId,
           p_pdv_id: v.pdvId,
           p_lignes: v.lignes.map((l) => ({ produit_id: l.produitId, qte: l.qte })),
           p_encaisse: v.encaisse,
@@ -705,46 +671,46 @@ export function useEnregistrerVente() {
         }),
       ) as VenteResult,
     onSuccess: () => {
-      for (const k of [keys.ventes, keys.stock, keys.pdv, keys.tournees, keys.paiements])
+      for (const k of [keys.ventes, keys.stock, keys.pdv, keys.journees, keys.paiements])
         qc.invalidateQueries({ queryKey: k });
     },
   });
 }
 
+/** Debt collection: on the driver's cash day, or outside any cash day for the admin. */
 export function useEnregistrerPaiement() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { pdvId: string; montant: number; tourneeId?: string }) =>
+    mutationFn: async (p: { pdvId: string; montant: number }) =>
       unwrap(
         await supabase.rpc("enregistrer_paiement", {
           p_pdv_id: p.pdvId,
           p_montant: p.montant,
-          p_tournee_id: p.tourneeId ?? null,
         }),
       ) as { id: string; montant: number; created_at: string },
     onSuccess: () => {
-      for (const k of [keys.pdv, keys.paiements, keys.tournees])
+      for (const k of [keys.pdv, keys.paiements, keys.journees])
         qc.invalidateQueries({ queryKey: k });
     },
   });
 }
 
-export function useCloture(tourneeId: string | undefined) {
+export function useCloture(journeeId: string | undefined) {
   const query = useQuery({
-    queryKey: [...keys.clotures, tourneeId],
-    enabled: !!tourneeId,
+    queryKey: [...keys.clotures, journeeId],
+    enabled: !!journeeId,
     queryFn: async (): Promise<Cloture | null> => {
       const c = unwrap<Row>(
         await supabase
           .from("clotures")
           .select("*")
-          .eq("tournee_id", tourneeId as string)
+          .eq("tournee_id", journeeId as string)
           .maybeSingle(),
       );
       return (
         c && {
           id: c.id,
-          tourneeId: c.tournee_id,
+          journeeId: c.tournee_id,
           attendu: num(c.attendu),
           remis: num(c.remis),
           ecart: num(c.ecart),
@@ -757,20 +723,20 @@ export function useCloture(tourneeId: string | undefined) {
   return { cloture: query.data ?? null, isLoading: query.isLoading };
 }
 
-export function useCloturerTournee() {
+/** Closes the signed-in driver's open cash day. */
+export function useCloturerJournee() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (c: { tourneeId: string; remis: number; justification: string }) =>
+    mutationFn: async (c: { remis: number; justification: string }) =>
       unwrap(
-        await supabase.rpc("cloturer_tournee", {
-          p_tournee_id: c.tourneeId,
+        await supabase.rpc("cloturer_journee", {
           p_remis: c.remis,
           p_justification: c.justification || null,
         }),
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.clotures });
-      qc.invalidateQueries({ queryKey: keys.tournees });
+      qc.invalidateQueries({ queryKey: keys.journees });
     },
   });
 }
@@ -795,7 +761,7 @@ export function useClotures() {
           .order("created_at", { ascending: false }),
       ).map((c: Row) => ({
         id: c.id,
-        tourneeId: c.tournee_id,
+        journeeId: c.tournee_id,
         attendu: num(c.attendu),
         remis: num(c.remis),
         ecart: num(c.ecart),

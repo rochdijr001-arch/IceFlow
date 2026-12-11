@@ -155,53 +155,39 @@ test.describe("Admin : gestion des référentiels", () => {
     expect((await byName("fournisseurs", nom))["archived"]).toBe(true);
   });
 
-  test("tournées : une tournée planifiée est supprimée, une tournée commencée est archivée", async ({
+  test("zones : créer (nom arabe), ranger un client, archivage refusé tant qu'un client y est", async ({
     page,
   }) => {
-    await page.getByRole("link", { name: "Tournées" }).click();
-    const tournee = {
-      select: { Camion: "TEST Camion 3", Livreur: "TEST Livreur 3", Statut: "Planifiée" },
-      text: { Date: "2026-11-29", "Points de vente (séparés par des virgules)": "TEST Client 3" },
-    };
-    await create(page, "Nouvelle tournée", tournee);
-    const r = row(page, "29/11/2026");
-    await expect(r).toContainText("TEST Client 3");
-    const t1 = await one<{ id: string }>(
-      db
-        .from("tournees")
-        .select("id")
-        .eq("date", "2026-11-29")
-        .eq("livreur_id", await userId(acc("livreur3").email))
-        .single(),
-    );
-    await remove(page, "29/11/2026");
-    const { count } = await db
-      .from("tournees")
-      .select("id", { count: "exact", head: true })
-      .eq("id", t1.id);
-    expect(count).toBe(0); // no history: really deleted
+    const since = nowIso();
+    const zone = `E2E Zone ${RUN}`;
+    const client = `E2E Client zone ${RUN}`;
+    await page.getByRole("link", { name: "Zones" }).click();
+    await create(page, "Nouvelle zone", { text: { Nom: zone, "Nom en arabe": "المنستير" } });
+    await expect(row(page, zone)).toContainText("المنستير");
+    const z = await byName("zones", zone);
+    await expectAudit("insert", since, z["id"] as string);
 
-    await create(page, "Nouvelle tournée", {
-      ...tournee,
-      select: { ...tournee.select, Statut: "En cours" },
-      text: { ...tournee.text, Date: "2026-11-28" },
+    // A client placed in the zone from the client form
+    await page.getByRole("link", { name: "Points de vente" }).click();
+    await create(page, "Nouveau point de vente", {
+      text: { Nom: client, "Solde (DT)": "0" },
+      select: { Zone: zone },
     });
-    const t2 = await one<{ id: string }>(
-      db
-        .from("tournees")
-        .select("id")
-        .eq("date", "2026-11-28")
-        .eq("livreur_id", await userId(acc("livreur3").email))
-        .single(),
-    );
-    await remove(page, "28/11/2026");
-    expect(
-      (
-        await one<{ archived: boolean }>(
-          db.from("tournees").select("archived").eq("id", t2.id).single(),
-        )
-      ).archived,
-    ).toBe(true);
+    await expect(row(page, client)).toContainText(zone);
+    expect((await byName("points_de_vente", client))["zone_id"]).toBe(z["id"]);
+
+    // Archiving the zone is refused while an active client is in it…
+    await page.getByRole("link", { name: "Zones" }).click();
+    await row(page, zone).getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Des clients sont encore rattachés à cette zone")).toBeVisible();
+    expect((await byName("zones", zone))["archived"]).toBe(false);
+
+    // …and allowed once the client is archived
+    await page.getByRole("link", { name: "Points de vente" }).click();
+    await remove(page, client);
+    await page.getByRole("link", { name: "Zones" }).click();
+    await remove(page, zone);
+    expect((await byName("zones", zone))["archived"]).toBe(true);
   });
 
   test("utilisateurs : créer (Edge Function), se connecter, changer le rôle, désactiver", async ({

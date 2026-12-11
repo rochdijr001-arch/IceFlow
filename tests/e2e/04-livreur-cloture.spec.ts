@@ -19,7 +19,7 @@ import {
 const A = "TEST Glaçons 2 kg"; // 150 DA
 const B = "TEST Glace vanille"; // 1800 DA
 
-test.describe.serial("Livreur : tournée, vente, dette, clôture → validation admin", () => {
+test.describe.serial("Livreur : zone, vente, dette, clôture de caisse → validation admin", () => {
   let pA: string,
     pB: string,
     cam1: string,
@@ -27,7 +27,8 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     client1: string,
     client2: string,
     client3: string;
-  let liv1: string, liv2: string, tournee1: string, tournee2: string;
+  let liv1: string, zoneA: string, zoneB: string;
+  let journee1 = ""; // driver 1's cash day, opened by the server at the first sale
 
   test.beforeAll(async () => {
     [pA, pB, cam1, cam2] = await Promise.all([
@@ -39,30 +40,16 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     [client1, client2, client3] = (await Promise.all(
       ["TEST Client 1", "TEST Client 2", "TEST Client 3"].map((n) => idOf("points_de_vente", n)),
     )) as [string, string, string];
-    [liv1, liv2] = await Promise.all([
-      userId(acc("livreur1").email),
-      userId(acc("livreur2").email),
-    ]);
+    liv1 = await userId(acc("livreur1").email);
 
-    // Today's tournées (set up directly, the admin UI is covered in 02): livreur 1 → clients 1+2, livreur 2 → client 3
-    const mk = async (camion: string, livreur: string, pdvs: string[]) => {
-      const t = await one<{ id: string }>(
-        db
-          .from("tournees")
-          .insert({ camion_id: camion, livreur_id: livreur })
-          .select("id")
-          .single(),
-      );
-      await one(
-        db
-          .from("tournee_pdv")
-          .insert(pdvs.map((pdv_id, ordre) => ({ tournee_id: t.id, pdv_id, ordre })))
-          .select(),
-      );
-      return t.id;
+    // Zones (set up directly, the admin UI is covered in 02): A → clients 1+2, B → client 3
+    const zone = async (nom: string, pdvs: string[]) => {
+      const z = await one<{ id: string }>(db.from("zones").insert({ nom }).select("id").single());
+      await one(db.from("points_de_vente").update({ zone_id: z.id }).in("id", pdvs).select("id"));
+      return z.id;
     };
-    tournee1 = await mk(cam1, liv1, [client1, client2]);
-    tournee2 = await mk(cam2, liv2, [client3]);
+    zoneA = await zone("TEST Zone A", [client1, client2]);
+    zoneB = await zone("TEST Zone B", [client3]);
 
     // Load truck 1 from the dépôt through the stock function (traced movements)
     for (const [p, q] of [
@@ -86,24 +73,36 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     }
   });
 
-  test("le livreur ne voit que sa tournée, son camion et ses données", async ({ page }) => {
+  test("le livreur choisit une zone : seuls les clients de cette zone s'affichent", async ({
+    page,
+  }) => {
     await login(page, acc("livreur1"), "/livreur");
+    const zones = page.getByRole("radiogroup", { name: "Zone" });
+    await zones.getByRole("radio", { name: "TEST Zone A" }).click();
     await expect(page.getByText("TEST Client 1")).toBeVisible();
     await expect(page.getByText("TEST Client 2")).toBeVisible();
     await expect(page.getByText("TEST Client 3")).toHaveCount(0);
-    await expect(page.getByText("Points visités : 0 / 2")).toBeVisible();
+    // The zone can change at any time
+    await zones.getByRole("radio", { name: "TEST Zone B" }).click();
+    await expect(page.getByText("TEST Client 3")).toBeVisible();
+    await expect(page.getByText("TEST Client 1")).toHaveCount(0);
+    // Kept on the phone: still zone B after a reload
+    await page.reload();
+    await expect(
+      page.getByRole("radiogroup", { name: "Zone" }).getByRole("radio", { name: "TEST Zone B" }),
+    ).toHaveAttribute("aria-checked", "true");
     await page.getByRole("link", { name: "Mon camion" }).click();
     await expect(page.getByText("TEST Camion 1")).toBeVisible();
+  });
 
-    // Same rules at the API level (RLS), with the driver's own session
+  test("RLS : le livreur lit les clients et les zones, son camion, rien d'autre", async () => {
     const c = await clientAs(acc("livreur1"));
-    const tournees = await one<{ id: string }[]>(c.from("tournees").select("id"));
-    expect(tournees.map((t) => t.id)).toContain(tournee1);
-    expect(tournees.map((t) => t.id)).not.toContain(tournee2);
     const camions = await one<{ id: string }[]>(c.from("camions").select("id"));
     expect(camions.map((x) => x.id)).toEqual([cam1]);
     const pdvs = await one<{ id: string }[]>(c.from("points_de_vente").select("id"));
-    expect(pdvs.map((x) => x.id).sort()).toEqual([client1, client2].sort());
+    expect(pdvs.map((x) => x.id)).toEqual(expect.arrayContaining([client1, client2, client3]));
+    const zones = await one<{ id: string }[]>(c.from("zones").select("id"));
+    expect(zones.map((x) => x.id)).toEqual(expect.arrayContaining([zoneA, zoneB]));
     expect(await one<unknown[]>(c.from("stock").select("id").is("camion_id", null))).toHaveLength(
       0,
     );
@@ -112,19 +111,18 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     );
     expect(await one<unknown[]>(c.from("audit_log").select("id"))).toHaveLength(0);
     expect(await one<unknown[]>(c.from("depenses").select("id"))).toHaveLength(0);
-    // Selling on another driver's tournée is refused by the server
-    const { error } = await c.rpc("enregistrer_vente", {
-      p_tournee_id: tournee2,
-      p_pdv_id: client3,
-      p_lignes: [{ produit_id: pA, qte: 1 }],
-    });
-    expect(error?.message).toMatch(/Accès refusé/);
-  });
-
-  test("l'autre livreur voit uniquement sa propre tournée", async ({ page }) => {
-    await login(page, acc("livreur2"), "/livreur");
-    await expect(page.getByText("TEST Client 3")).toBeVisible();
-    await expect(page.getByText("TEST Client 1")).toHaveCount(0);
+    // No direct writes: zones and cash days only change through the admin / the RPCs
+    expect((await c.from("zones").insert({ nom: "E2E interdit" })).error?.message).toMatch(
+      /row-level security/,
+    );
+    expect(
+      (await c.from("tournees").insert({ camion_id: cam1, livreur_id: liv1 })).error?.message,
+    ).toMatch(/row-level security/);
+    // Another driver's cash day is not readable
+    const autre = await clientAs(acc("livreur2"));
+    expect(
+      await one<unknown[]>(autre.from("tournees").select("id").eq("livreur_id", liv1)),
+    ).toHaveLength(0);
   });
 
   test("vente avec paiement partiel : stock camion en baisse, solde client en hausse", async ({
@@ -135,8 +133,9 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
       camB = await stockQte(pB, cam1),
       solde1 = await solde(client1);
     await login(page, acc("livreur1"), "/livreur");
-    await page.getByRole("link", { name: "Vente", exact: true }).click();
-    await pick(page, "Point de vente", "TEST Client 1");
+    // From the client list: the sale opens with this client already chosen
+    await page.getByRole("link", { name: /TEST Client 1/ }).click();
+    await expect(page).toHaveURL(/\/livreur\/vente\?pdv=/);
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: `Plus ${A}` }).click();
     await page.getByRole("button", { name: `Plus ${B}` }).click();
     const total = 3 * 150 + 1800; // 2250
@@ -154,9 +153,15 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     expect(await stockQte(pA, cam1)).toBe(camA - 3);
     expect(await stockQte(pB, cam1)).toBe(camB - 1);
     expect(await solde(client1)).toBe(solde1 + 1250);
-    const vente = await one<{ id: string; total: number; encaisse: number }>(
-      db.from("ventes").select("id, total, encaisse").eq("tournee_id", tournee1).single(),
+    const vente = await one<{ id: string; total: number; encaisse: number; tournee_id: string }>(
+      db
+        .from("ventes")
+        .select("id, total, encaisse, tournee_id")
+        .eq("livreur_id", liv1)
+        .gte("created_at", since)
+        .single(),
     );
+    journee1 = vente.tournee_id; // the cash day the server opened for this first sale
     expect(Number(vente.total)).toBe(2250);
     expect(Number(vente.encaisse)).toBe(1000);
     const paiements = await one<{ montant: number }[]>(
@@ -167,7 +172,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     expect(
       (
         await one<{ statut: string }>(
-          db.from("tournees").select("statut").eq("id", tournee1).single(),
+          db.from("tournees").select("statut, camion_id").eq("id", journee1).single(),
         )
       ).statut,
     ).toBe("En cours");
@@ -179,7 +184,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     expect(solde2).toBe(5000);
     await login(page, acc("livreur1"), "/livreur");
     await page.getByRole("link", { name: "Vente", exact: true }).click();
-    await pick(page, "Point de vente", "TEST Client 2");
+    await pick(page, "Client", "TEST Client 2");
     await page.getByLabel("Montant encaissé (DT)").fill("2000");
     await page.getByRole("button", { name: "Encaisser la dette" }).click();
     const recu = page.getByRole("dialog");
@@ -193,7 +198,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
         .from("paiements")
         .select("montant, vente_id")
         .eq("pdv_id", client2)
-        .eq("tournee_id", tournee1),
+        .eq("tournee_id", journee1),
     );
     expect(p).toHaveLength(1);
     expect(Number(p[0]!.montant)).toBe(2000);
@@ -209,11 +214,11 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     await expect(page.getByText("Caisse à remettre").locator("..")).toContainText(money(3000));
     await expect(page.getByText("Dont dettes encaissées")).toContainText(money(2000));
     await page.getByLabel("Montant remis (DT)").fill("2500");
-    await page.getByRole("button", { name: "Clôturer la tournée" }).click();
+    await page.getByRole("button", { name: "Clôturer la caisse" }).click();
     await expect(page.getByText("Justifiez l'écart de caisse")).toBeVisible(); // required
     await page.getByLabel(/justification obligatoire/).fill("Erreur de rendu de monnaie");
-    await page.getByRole("button", { name: "Clôturer la tournée" }).click();
-    await expect(page.getByRole("button", { name: "Tournée clôturée" })).toBeDisabled();
+    await page.getByRole("button", { name: "Clôturer la caisse" }).click();
+    await expect(page.getByRole("button", { name: "Caisse clôturée" })).toBeDisabled();
 
     const c = await one<{
       id: string;
@@ -226,7 +231,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
       db
         .from("clotures")
         .select("id, attendu, remis, ecart, statut, justification")
-        .eq("tournee_id", tournee1)
+        .eq("tournee_id", journee1)
         .single(),
     );
     expect([Number(c.attendu), Number(c.remis), Number(c.ecart), c.statut]).toEqual([
@@ -239,15 +244,17 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
     expect(
       (
         await one<{ statut: string }>(
-          db.from("tournees").select("statut").eq("id", tournee1).single(),
+          db.from("tournees").select("statut").eq("id", journee1).single(),
         )
       ).statut,
     ).toBe("Terminée");
-    await expectAudit("cloturer_tournee", since, tournee1);
-
-    // No more sales on a closed tournée
-    await page.getByRole("link", { name: "Vente", exact: true }).click();
-    await expect(page.getByText("Tournée clôturée.")).toBeVisible();
+    await expectAudit("cloturer_tournee", since, journee1);
+    // The next sale will open a new cash day: nothing stays open now
+    expect(
+      await one<unknown[]>(
+        db.from("tournees").select("id").eq("livreur_id", liv1).neq("statut", "Terminée"),
+      ),
+    ).toHaveLength(0);
   });
 
   test("l'admin valide la clôture, l'écart reste enregistré", async ({ page }) => {
@@ -266,7 +273,7 @@ test.describe.serial("Livreur : tournée, vente, dette, clôture → validation 
       db
         .from("clotures")
         .select("id, statut, ecart, valide_par")
-        .eq("tournee_id", tournee1)
+        .eq("tournee_id", journee1)
         .single(),
     );
     expect(c.statut).toBe("Validée");

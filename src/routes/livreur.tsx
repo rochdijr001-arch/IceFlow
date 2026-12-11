@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { MapPin, Truck, PackageCheck, ShoppingCart, ClipboardCheck, LogOut } from "lucide-react";
+import { Users, Truck, PackageCheck, ShoppingCart, ClipboardCheck, LogOut } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { pageHead } from "@/lib/head";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/livreur")({
 });
 
 const nav = [
-  { to: "/livreur", key: "maTournee", icon: MapPin },
+  { to: "/livreur", key: "clients", icon: Users },
   { to: "/livreur/camion", key: "monCamion", icon: Truck },
   { to: "/livreur/reception", key: "reception", icon: PackageCheck },
   { to: "/livreur/vente", key: "vente", icon: ShoppingCart },

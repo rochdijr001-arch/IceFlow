@@ -10,11 +10,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "@/components/CrudPage";
 import {
   useCloture,
-  useCloturerTournee,
-  usePaiementsTournee,
+  useCloturerJournee,
+  useMonCamion,
+  usePaiementsJournee,
   usePointsDeVente,
   useProduits,
-  useTourneeLivreur,
   useVentes,
 } from "@/lib/queries";
 import { useFormat } from "@/lib/format";
@@ -30,18 +30,19 @@ function Page() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { profile } = Route.useRouteContext();
-  const { tournee: tr, camion, isLoading } = useTourneeLivreur(profile.id);
-  const { ventes } = useVentes({ tourneeId: tr?.id });
+  // The open cash day, else the last closed one (its summary stays visible until the next sale)
+  const { journee: tr, camion, isLoading } = useMonCamion(profile.id);
+  const { ventes } = useVentes({ journeeId: tr?.id });
   const { rows: produits } = useProduits();
   const { rows: pointsDeVente } = usePointsDeVente();
   const { cloture } = useCloture(tr?.id);
-  const { paiements } = usePaiementsTournee(tr?.id);
-  const cloturerMut = useCloturerTournee();
+  const { paiements } = usePaiementsJournee(tr?.id);
+  const cloturerMut = useCloturerJournee();
   const [remis, setRemis] = useState("");
   const [justification, setJustification] = useState("");
   if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
-  if (!tr || !camion)
-    return <p className="text-muted-foreground">{t("livreur.noActiveTournee")}</p>;
+  if (!camion) return <p className="text-muted-foreground">{t("livreur.noTruck")}</p>;
+  if (!tr) return <p className="text-muted-foreground">{t("cloture.noOpenDay")}</p>;
   const total = sumBy(ventes, (v) => v.total);
   // Same rule as the server: every cash payment on the tournée, sales and old debts
   const cash = sumBy(
@@ -66,7 +67,7 @@ function Page() {
       return;
     }
     cloturerMut.mutate(
-      { tourneeId: tr.id, remis: montantRemis, justification },
+      { remis: montantRemis, justification },
       { onSuccess: () => toast.success(t("cloture.toastClosed")) },
     );
   };

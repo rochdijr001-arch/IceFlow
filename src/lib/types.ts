@@ -10,12 +10,20 @@ export type Profile = {
   actif: boolean;
   langue?: "fr" | "ar" | null; // absent until migration 20261202090000 is applied
 };
+export type Zone = {
+  id: string;
+  nom: string;
+  /** Arabic name; empty = show `nom`. */
+  nomAr: string;
+};
 export type PointDeVente = {
   id: string;
   nom: string;
   responsable: string;
   telephone: string;
   adresse: string;
+  /** Delivery zone (ex. Monastir); "" = none. */
+  zoneId: string;
   solde: number;
 };
 export type Produit = {
@@ -31,15 +39,17 @@ export type Camion = {
   livreurId: string | null;
   stock: Record<string, number>;
 };
-export type TourneeStatut = "Planifiée" | "En cours" | "Terminée";
-export type Tournee = {
+/**
+ * A driver's cash day (stored in the « tournees » table): opened by the server at the first
+ * sale or collection, closed by the driver's cash closing. Never planned by hand.
+ */
+export type JourneeStatut = "Planifiée" | "En cours" | "Terminée";
+export type Journee = {
   id: string;
   date: string;
   camionId: string;
   livreurId: string;
-  livreur: string;
-  pdvIds: string[];
-  statut: TourneeStatut;
+  statut: JourneeStatut;
 };
 export type Depense = {
   id: string;
@@ -96,7 +106,7 @@ export type Achat = {
 export type Vente = {
   id: string;
   numero: number;
-  tourneeId: string;
+  journeeId: string;
   pdvId: string;
   date: string;
   lignes: { produitId: string; qte: number; prix: number }[];
@@ -105,7 +115,7 @@ export type Vente = {
 };
 export type Cloture = {
   id: string;
-  tourneeId: string;
+  journeeId: string;
   attendu: number;
   remis: number;
   ecart: number;

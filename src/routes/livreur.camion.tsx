@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
-import { useProduits, useTourneeLivreur } from "@/lib/queries";
+import { useMonCamion, useProduits } from "@/lib/queries";
 import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
@@ -14,7 +14,7 @@ function Page() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { profile } = Route.useRouteContext();
-  const { camion, isLoading } = useTourneeLivreur(profile.id);
+  const { camion, isLoading } = useMonCamion(profile.id);
   const { rows: produits } = useProduits();
   if (isLoading) return <p className="text-muted-foreground">{t("common.loading")}</p>;
   if (!camion) return <p className="text-muted-foreground">{t("livreur.noTruck")}</p>;

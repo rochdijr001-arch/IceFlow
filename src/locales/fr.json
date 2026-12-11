@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "IceFlow",
-    "description": "IceFlow : ventes, stock, tournées et encaissements pour la distribution de glaçons et glaces."
+    "description": "IceFlow : ventes, stock, clients par zone et encaissements pour la distribution de glaçons et glaces."
   },
   "common": {
     "save": "Enregistrer",
@@ -90,14 +90,14 @@
     "stock": "Stock",
     "camions": "Camions",
     "chargements": "Chargements",
-    "tournees": "Tournées",
+    "zones": "Zones",
     "clotures": "Clôtures",
     "dettes": "Dettes clients",
     "depenses": "Dépenses",
     "fournisseurs": "Fournisseurs",
     "utilisateurs": "Utilisateurs",
     "adminSpace": "Espace administrateur",
-    "maTournee": "Ma tournée",
+    "clients": "Clients",
     "monCamion": "Mon camion",
     "vente": "Vente",
     "cloturer": "Clôturer",
@@ -113,23 +113,23 @@
     "stock": { "title": "Stock", "description": "Stock du dépôt et des camions." },
     "camions": { "title": "Camions", "description": "Flotte de camions et livreurs attitrés." },
     "chargements": { "title": "Chargements", "description": "Bons de chargement : validation par l'administrateur et réception par le livreur." },
-    "tournees": { "title": "Tournées", "description": "Planification des tournées de livraison." },
-    "clotures": { "title": "Clôtures", "description": "Validation des clôtures de tournée et écarts de caisse." },
+    "zones": { "title": "Zones", "description": "Zones de livraison des clients (ex. Monastir)." },
+    "clotures": { "title": "Clôtures", "description": "Validation des clôtures de caisse des livreurs et écarts." },
     "dettes": { "title": "Dettes clients", "description": "Soldes impayés des points de vente." },
     "depenses": { "title": "Dépenses", "description": "Suivi des dépenses de l'entreprise." },
     "fournisseurs": { "title": "Fournisseurs", "description": "Annuaire des fournisseurs et achats." },
     "utilisateurs": { "title": "Utilisateurs", "description": "Comptes et rôles de l'équipe." },
-    "livreur": { "title": "Espace livreur", "description": "Tournée, stock camion et ventes du livreur." },
-    "maTournee": { "title": "Ma tournée", "description": "Points de vente à livrer aujourd'hui." },
+    "livreur": { "title": "Espace livreur", "description": "Clients par zone, stock camion et ventes du livreur." },
+    "clients": { "title": "Clients", "description": "Clients de la zone choisie." },
     "monCamion": { "title": "Mon camion", "description": "Stock actuel du camion." },
     "reception": { "title": "Réception", "description": "Confirmer la réception des chargements du camion." },
     "vente": { "title": "Nouvelle vente", "description": "Enregistrer une vente à un point de vente." },
-    "cloture": { "title": "Clôturer la tournée", "description": "Résumé des ventes, de la caisse et du stock restant." }
+    "cloture": { "title": "Clôturer la caisse", "description": "Résumé des ventes, de la caisse et du stock restant." }
   },
   "login": {
     "tagline1": "La chaîne du froid,",
     "tagline2": "de l'usine au comptoir.",
-    "pitch": "Stock, tournées, ventes et encaissements de vos glaçons et glaces, en temps réel.",
+    "pitch": "Stock, ventes par zone et encaissements de vos glaçons et glaces, en temps réel.",
     "copyright": "© 2026 IceFlow",
     "title": "Connexion",
     "subtitle": "Connectez-vous pour accéder à votre espace.",
@@ -157,7 +157,9 @@
     "balanceField": "Solde (DT)",
     "search": "Rechercher un point de vente…",
     "clearSearch": "Effacer la recherche",
-    "noResults": "Aucun point de vente trouvé"
+    "noResults": "Aucun point de vente trouvé",
+    "zone": "Zone",
+    "noZone": "Sans zone"
   },
   "produits": {
     "title": "Produits",
@@ -256,13 +258,12 @@
       "cancelled": "Bon annulé par l'administrateur."
     }
   },
-  "tournees": {
-    "title": "Tournées",
-    "add": "Nouvelle tournée",
-    "pdvs": "Points de vente",
-    "pdvsField": "Points de vente (séparés par des virgules)",
-    "toastChooseTruckDriver": "Choisissez un camion et un livreur",
-    "toastUnknownPdv": "Point(s) de vente inconnu(s) : {{names}}"
+  "zones": {
+    "title": "Zones",
+    "count": "Zones : {{n}}",
+    "add": "Nouvelle zone",
+    "nameAr": "Nom en arabe",
+    "clients": "Clients"
   },
   "clotures": {
     "title": "Clôtures",
@@ -329,10 +330,14 @@
     "toastDeactivated": "Compte désactivé"
   },
   "livreur": {
-    "maTournee": "Ma tournée",
-    "noTourneeToday": "Aucune tournée assignée aujourd'hui.",
-    "noActiveTournee": "Aucune tournée active.",
-    "visited": "Points visités : {{visited}} / {{total}}",
+    "clients": "Clients",
+    "zone": "Zone",
+    "allZones": "Toutes",
+    "noZone": "Sans zone",
+    "noClients": "Aucun client dans cette zone.",
+    "clientsCount": "Clients : {{n}}",
+    "search": "Rechercher un client…",
+    "sell": "Vendre",
     "call": "Appeler {{nom}}",
     "balanceDue": "Solde dû : {{amount}}",
     "newSale": "Nouvelle vente",
@@ -342,10 +347,8 @@
   },
   "vente": {
     "title": "Nouvelle vente",
-    "closed": "Tournée clôturée.",
-    "seeSummary": "Voir le résumé",
-    "pdv": "Point de vente",
-    "choosePdv": "Choisir un point de vente",
+    "pdv": "Client",
+    "choosePdv": "Choisir un client",
     "available": "dispo {{n}}",
     "minus": "Moins {{produit}}",
     "plus": "Plus {{produit}}",
@@ -359,7 +362,7 @@
     "received": "Encaissé",
     "onCredit": "À crédit",
     "deductedFromDebt": "Déduit de la dette",
-    "toastChoosePdv": "Choisissez un point de vente",
+    "toastChoosePdv": "Choisissez un client",
     "toastNeedProduct": "Ajoutez au moins un produit, ou saisissez un montant pour encaisser une dette"
   },
   "cloture": {
@@ -375,10 +378,11 @@
     "handedInField": "Montant remis (DT)",
     "gap": "Écart",
     "gapJustify": "Écart de {{amount}} : justification obligatoire",
-    "closed": "Tournée clôturée",
-    "close": "Clôturer la tournée",
+    "closed": "Caisse clôturée",
+    "close": "Clôturer la caisse",
+    "noOpenDay": "Aucune caisse ouverte : elle s'ouvre à la première vente ou au premier encaissement.",
     "toastJustify": "Justifiez l'écart de caisse",
-    "toastClosed": "Tournée clôturée"
+    "toastClosed": "Caisse clôturée"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -416,12 +420,13 @@
     "invalidAmount": "Montant invalide",
     "invalidHandedIn": "Montant remis invalide",
     "negativeCash": "Montant encaissé négatif",
-    "tourneeNotFound": "Tournée introuvable",
-    "tourneeClosed": "La tournée est clôturée",
-    "tourneeAlreadyClosed": "La tournée est déjà clôturée",
-    "tourneeNotDeletable": "Une tournée « {{statut}} » ne peut pas être supprimée : archivez-la.",
-    "pdvNotInTournee": "Ce point de vente ne fait pas partie de la tournée",
+    "tourneeNotFound": "Caisse introuvable",
+    "tourneeClosed": "La caisse est clôturée",
+    "tourneeAlreadyClosed": "La caisse est déjà clôturée",
     "pdvNotFound": "Point de vente introuvable",
+    "noTruckAssigned": "Aucun camion ne vous est attribué : contactez l'administrateur.",
+    "noOpenCashDay": "Aucune caisse ouverte à clôturer.",
+    "zoneHasClients": "Des clients sont encore rattachés à cette zone : changez leur zone avant de l'archiver.",
     "invalidDriver": "Livreur invalide ou désactivé",
     "needProduct": "Ajoutez au moins un produit",
     "invalidSaleLine": "Ligne de vente invalide (quantité négative ou produit inconnu)",
@@ -451,11 +456,8 @@
     "negativePlanned": "Quantité prévue négative",
     "overpayment": "Le montant dépasse la dette du client : {{amount}}",
     "balanceGuard": "Le solde d'un client ne change que par une vente ou un encaissement.",
-    "tourneeFinished": "Une tournée terminée ne peut plus être modifiée.",
-    "tourneeEndsByCloture": "Une tournée se termine par la clôture de caisse du livreur.",
-    "tourneeFrozen": "Le camion et le livreur ne changent plus une fois la tournée commencée.",
     "truckHasStock": "Le camion contient encore du stock : enregistrez le retour au dépôt avant de l'archiver.",
-    "truckBusy": "Le camion a une tournée ou un bon de chargement en cours.",
+    "truckBusy": "Le camion a une caisse ouverte ou un bon de chargement en cours.",
     "supplierNotFound": "Fournisseur introuvable",
     "productNotFound": "Produit introuvable",
     "productQtyTogether": "Indiquez le produit et une quantité positive ensemble."

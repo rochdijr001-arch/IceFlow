@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, acc, db, idOf, login, money, one, userId } from "./helpers.ts";
+import { ADMIN, acc, db, idOf, login, money, nowIso, one, userId } from "./helpers.ts";
 
 // Arabic texts come from the real translation file, so the tests follow its wording
 const ar = JSON.parse(readFileSync("src/locales/ar.json", "utf8"));
@@ -8,7 +8,7 @@ const title = (key: string) => `${ar.head[key].title} – IceFlow`;
 
 // French UI words that must never remain on an Arabic page (test data names are not UI text)
 const FRENCH_UI =
-  /\b(Enregistrer|Ajouter|Annuler|Modifier|Supprimer|Tableau de bord|Points de vente|Produits|Tournées|Clôtures|Dettes clients|Dépenses|Fournisseurs|Utilisateurs|Déconnexion|Aucun|Chargement|Valider|Statut|Montant|Téléphone|Responsable|Catégorie|Immatriculation|Connexion|Encaisser)\b/;
+  /\b(Enregistrer|Ajouter|Annuler|Modifier|Supprimer|Tableau de bord|Points de vente|Produits|Zones|Clôtures|Dettes clients|Dépenses|Fournisseurs|Utilisateurs|Déconnexion|Aucun|Chargement|Valider|Statut|Montant|Téléphone|Responsable|Catégorie|Immatriculation|Connexion|Encaisser)\b/;
 
 /** Starts the page in Arabic, as if the user had picked عربي earlier on this device. */
 async function arabic(page: Page) {
@@ -76,7 +76,7 @@ test.describe("Interface en arabe (RTL)", () => {
       ["/admin/stock", "stock"],
       ["/admin/camions", "camions"],
       ["/admin/chargements", "chargements"],
-      ["/admin/tournees", "tournees"],
+      ["/admin/zones", "zones"],
       ["/admin/clotures", "clotures"],
       ["/admin/dettes", "dettes"],
       ["/admin/depenses", "depenses"],
@@ -108,9 +108,8 @@ test.describe("Interface en arabe (RTL)", () => {
   test("livreur : 5 pages en arabe, navigation en miroir, vente en millimes", async ({
     page,
   }, testInfo) => {
-    // Product priced in millimes, loaded on truck 4, tournée for driver 4
+    // Product priced in millimes, loaded on truck 4 (driver 4's truck: his cash day opens on it)
     const cam4 = await idOf("camions", "TEST Camion 4");
-    const client3 = await idOf("points_de_vente", "TEST Client 3");
     const liv4 = await userId(acc("livreur4").email);
     const produit = await one<{ id: string }>(
       db
@@ -134,22 +133,17 @@ test.describe("Interface en arabe (RTL)", () => {
       });
       if (error) throw new Error(error.message);
     }
-    const tr = await one<{ id: string }>(
-      db.from("tournees").insert({ camion_id: cam4, livreur_id: liv4 }).select("id").single(),
-    );
-    await one(
-      db.from("tournee_pdv").insert({ tournee_id: tr.id, pdv_id: client3, ordre: 0 }).select(),
-    );
+    const since = nowIso();
 
     await arabic(page);
     await login(page, acc("livreur4"), "/livreur");
-    await expectArabicPage(page, "maTournee");
-    // Bottom navigation mirrored: the first tab (my tournée) is the rightmost one
+    await expectArabicPage(page, "clients");
+    // Bottom navigation mirrored: the first tab (clients) is the rightmost one
     const tabs = page.getByRole("navigation", { name: ar.nav.livreurNav }).getByRole("link");
     const first = (await tabs.first().boundingBox())!;
     const last = (await tabs.last().boundingBox())!;
     expect(first.x).toBeGreaterThan(last.x);
-    await page.screenshot({ path: testInfo.outputPath("ar-livreur-tournee.png") });
+    await page.screenshot({ path: testInfo.outputPath("ar-livreur-clients.png") });
 
     await tabs.nth(1).click();
     await expectArabicPage(page, "monCamion");
@@ -174,7 +168,7 @@ test.describe("Interface en arabe (RTL)", () => {
     await expect(recu).toContainText(money(2.265, "ar"));
     await page.screenshot({ path: testInfo.outputPath("ar-livreur-recu.png") });
     const vente = await one<{ total: number }>(
-      db.from("ventes").select("total").eq("tournee_id", tr.id).single(),
+      db.from("ventes").select("total").eq("livreur_id", liv4).gte("created_at", since).single(),
     );
     expect(Number(vente.total)).toBe(2.265); // millimes kept in the database
   });

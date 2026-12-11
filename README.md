@@ -3,18 +3,21 @@
 # IceFlow
 
 Application interne de distribution de glaçons et de glaces : stock du dépôt et des camions,
-bons de chargement, tournées, ventes, encaissements, dettes clients et clôtures de caisse.
-Interface en français, pensée pour le téléphone côté livreurs. Devise : DA.
+bons de chargement, clients par zone, ventes, encaissements, dettes clients et clôtures de caisse.
+Interface en français et en arabe (RTL), pensée pour le téléphone côté livreurs. Devise : dinar
+tunisien (DT, 3 décimales).
 
 ## Rôles
 
 Deux rôles seulement :
 
 - **Administrateur** (propriétaire) : tableau de bord, points de vente, produits, stock, camions,
-  chargements (création des bons dépôt → camion, décision sur les écarts), tournées, clôtures,
+  zones, chargements (création des bons dépôt → camion, décision sur les écarts), clôtures,
   dettes clients, dépenses, fournisseurs, utilisateurs.
-- **Livreur** : sa tournée, son camion, réception des chargements (confirme les quantités reçues ;
-  le stock passe du dépôt au camion à cette confirmation), ventes, encaissement de dettes, clôture.
+- **Livreur** : choisit une zone (modifiable à tout moment) et voit les clients de cette zone ;
+  son camion, réception des chargements (le stock passe du dépôt au camion à cette confirmation),
+  ventes, encaissement de dettes, clôture de caisse. Sa « journée de caisse » s'ouvre toute seule
+  à la première vente ou au premier encaissement, et se ferme par la clôture.
 
 ## Stack
 
@@ -32,7 +35,7 @@ bun run dev            # http://localhost:8080
 ## Base de données
 
 Les migrations sont dans `supabase/migrations/` (à appliquer dans l'ordre, par exemple via
-Supabase → SQL Editor). La fonction `supabase/functions/admin-users` gère la création des
+Supabase → SQL Editor), puis les scripts numérotés de `supabase/sql-editor/` (voir son README). La fonction `supabase/functions/admin-users` gère la création des
 comptes (clé service_role côté serveur uniquement). `supabase/seed.sql` contient des données
 de démonstration.
 

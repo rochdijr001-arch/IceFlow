@@ -1,11 +1,19 @@
 // In-memory Postgres (PGlite) with the Supabase pieces the migrations rely on (auth schema,
 // anon/authenticated/service_role roles, auth.uid() from the JWT "sub" claim), then every
-// migration of supabase/migrations applied in order. Each test file gets its own database.
+// migration of supabase/migrations applied in order, then the numbered SQL Editor steps of
+// supabase/sql-editor (01_…, 02_…). Each test file gets its own database.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const MIGRATIONS = resolve(__dirname, "../../supabase/migrations");
+const SQL_EDITOR = resolve(__dirname, "../../supabase/sql-editor");
+
+/** Numbered SQL Editor steps (the combined iceflow_v2_complet.sql is not a step). */
+export const sqlEditorSteps = () =>
+  readdirSync(SQL_EDITOR)
+    .filter((f) => /^\d{2}_.*\.sql$/.test(f))
+    .sort();
 
 export const migrationFiles = () =>
   readdirSync(MIGRATIONS)
@@ -88,7 +96,13 @@ export class TestDb {
   }
 }
 
-export async function createDb(opts: { upTo?: string } = {}): Promise<TestDb> {
+/**
+ * upTo: stop after this migration (SQL Editor steps skipped);
+ * steps: false = migrations only, a file name = steps up to and including it.
+ */
+export async function createDb(
+  opts: { upTo?: string; steps?: boolean | string } = {},
+): Promise<TestDb> {
   const pg = new PGlite();
   await pg.exec(SUPABASE_STUBS);
   const db = new TestDb(pg);
@@ -96,7 +110,16 @@ export async function createDb(opts: { upTo?: string } = {}): Promise<TestDb> {
     if (opts.upTo && f > opts.upTo) break;
     await db.exec(readFileSync(resolve(MIGRATIONS, f), "utf8"));
   }
+  if (opts.upTo || opts.steps === false) return db;
+  for (const f of sqlEditorSteps()) {
+    if (typeof opts.steps === "string" && f > opts.steps) break;
+    await applySqlEditorFile(db, f);
+  }
   return db;
+}
+
+export async function applySqlEditorFile(db: TestDb, file: string) {
+  await db.exec(readFileSync(resolve(SQL_EDITOR, file), "utf8"));
 }
 
 export async function applyMigration(db: TestDb, file: string) {
@@ -105,7 +128,7 @@ export async function applyMigration(db: TestDb, file: string) {
 
 /**
  * Shared fixtures: an admin, two drivers each with a truck, a deactivated driver, two products,
- * 100 + 50 units in the depot, three clients (client 3 on no tournée).
+ * 100 + 50 units in the depot, three clients.
  */
 export async function seed(db: TestDb) {
   const admin = await db.user("Admin", "admin");
@@ -139,18 +162,13 @@ export async function seed(db: TestDb) {
   return { admin, liv1, liv2, inactif, p1, p2, cam1, cam2, c1, c2, c3 };
 }
 
-/** Admin tournée for a driver, through the RPC; returns its id. */
-export async function tournee(
-  db: TestDb,
-  admin: string,
-  camion: string,
-  livreur: string,
-  pdvs: string[],
-) {
-  const [r] = await db.as<{ id: string }>(
-    admin,
-    `select public.enregistrer_tournee(null, $1, $2, 'Planifiée', $3::uuid[]) as id`,
-    [camion, livreur, `{${pdvs.join(",")}}`],
+/** The driver's open cash day (the former « tournée » row), if any. */
+export async function journeeOuverte(db: TestDb, livreur: string) {
+  const [t] = await db.q<{ id: string; date: string; camion_id: string; statut: string }>(
+    `select id, date::text as date, camion_id, statut from public.tournees
+      where livreur_id = $1 and statut <> 'Terminée' and not archived
+      order by date, created_at limit 1`,
+    [livreur],
   );
-  return r!.id;
+  return t;
 }
