@@ -90,7 +90,7 @@ export function ReceptionBons() {
                 </div>
                 <StatusBadge value={bon.statut} />
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_5rem_3rem] items-center gap-x-2 gap-y-2 text-sm">
+              <div className="grid grid-cols-[minmax(0,1fr)_3rem_5.5rem_3rem] items-center gap-x-2 gap-y-2 text-base">
                 <span className="text-xs text-muted-foreground">{t("common.product")}</span>
                 <span className="text-end text-xs text-muted-foreground">
                   {t("common.planned")}
@@ -121,7 +121,7 @@ export function ReceptionBons() {
                         aria-label={t("reception.receivedFor", { produit: prod(l.produitId)?.nom })}
                         value={l.charge}
                         onChange={(e) => setRecu(bon.id, l.produitId, Number(e.target.value))}
-                        className={`h-9 text-end ${diff !== 0 ? "border-destructive text-destructive" : ""}`}
+                        className={`h-12 text-end text-lg font-semibold ${diff !== 0 ? "border-destructive text-destructive" : ""}`}
                       />
                     ) : (
                       <span key={`${l.produitId}-c`} className="text-end">
@@ -150,7 +150,12 @@ export function ReceptionBons() {
                   >
                     {ecarts ? t("reception.gapsDetected", { n: ecarts }) : t("reception.noGap")}
                   </span>
-                  <Button onClick={() => confirm(bon)} disabled={confirmer.isPending}>
+                  <Button
+                    size="lg"
+                    className="h-12 text-base"
+                    onClick={() => confirm(bon)}
+                    disabled={confirmer.isPending}
+                  >
                     <CheckCircle2 className="size-4" />
                     {t("reception.confirm")}
                   </Button>

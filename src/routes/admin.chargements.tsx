@@ -38,6 +38,7 @@ import { adminActions, available, uncovered } from "@/lib/chargement";
 import { todayISO, type Bon } from "@/lib/types";
 import { useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/chargements")({
   head: pageHead("chargements"),
@@ -128,11 +129,11 @@ function Page() {
     const confirmed = bon.statut === "confirmed_by_driver";
     const missing = actions.approve ? uncovered(bon.lignes, free) : [];
     return (
-      <Card key={bon.id} className="gap-3 p-4 sm:p-5" data-testid={`bon-${bon.numero}`}>
+      <Card key={bon.id} className="gap-4 p-4 sm:p-5" data-testid={`bon-${bon.numero}`}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
           <div className="min-w-0">
-            <div className="font-display text-lg font-semibold">{bon.numero}</div>
-            <div className="truncate text-sm text-muted-foreground">
+            <div className="font-display text-xl font-semibold">{bon.numero}</div>
+            <div className="text-sm break-words text-muted-foreground">
               {camions.find((c) => c.id === bon.camionId)?.nom} ·{" "}
               {bon.livreur || t("common.noDriver")} · {fmt.date(bon.date)}
             </div>
@@ -149,43 +150,49 @@ function Page() {
             <StatusBadge value={bon.statut} />
           </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_3.5rem] gap-x-2 gap-y-1 text-sm">
-          <span className="text-xs text-muted-foreground">{t("common.product")}</span>
-          <span className="text-end text-xs text-muted-foreground">{t("common.planned")}</span>
-          <span className="text-end text-xs text-muted-foreground">
-            {confirmed ? t("chargements.received") : t("chargements.free")}
-          </span>
-          <span className="text-end text-xs text-muted-foreground">{t("common.gap")}</span>
+        {/* One tile per product: the planned quantity in large type, details underneath */}
+        <ul className="grid gap-2 sm:grid-cols-2">
           {bon.lignes.map((l) => {
             const diff = confirmed ? l.charge - l.prevu : 0;
-            const short = actions.approve && (free[l.produitId] ?? 0) < l.prevu;
-            return [
-              <span key={`${l.produitId}-n`} className="min-w-0 truncate font-medium">
-                {prod(l.produitId)?.nom}
-              </span>,
-              <span key={`${l.produitId}-p`} className="text-end">
-                {l.prevu}
-              </span>,
-              <span
-                key={`${l.produitId}-c`}
-                className={`text-end ${short ? "font-semibold text-destructive" : ""}`}
+            const libre = free[l.produitId] ?? 0;
+            const short = actions.approve && libre < l.prevu;
+            return (
+              <li
+                key={l.produitId}
+                className={cn(
+                  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-secondary/40 p-3",
+                  (short || diff !== 0) && "border-destructive/50 bg-destructive/5",
+                )}
               >
-                {confirmed
-                  ? l.charge
-                  : actions.approve
-                    ? (free[l.produitId] ?? 0)
-                    : t("common.dash")}
-              </span>,
-              <span
-                key={`${l.produitId}-d`}
-                dir="ltr"
-                className={`text-end font-semibold ${diff !== 0 ? "text-destructive" : "text-muted-foreground"}`}
-              >
-                {confirmed ? (diff > 0 ? `+${diff}` : diff) : ""}
-              </span>,
-            ];
+                <div className="min-w-0">
+                  <div className="font-medium break-words">{prod(l.produitId)?.nom}</div>
+                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground tabular-nums">
+                    {confirmed ? (
+                      <span>
+                        {t("chargements.received")} : {l.charge}
+                      </span>
+                    ) : actions.approve ? (
+                      <span className={short ? "font-semibold text-destructive" : ""}>
+                        {t("chargements.free")} : {libre}
+                      </span>
+                    ) : null}
+                    {confirmed && diff !== 0 && (
+                      <span className="font-semibold text-destructive">
+                        {t("common.gap")} : <span dir="ltr">{diff > 0 ? `+${diff}` : diff}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="text-end">
+                  <div className="text-xs text-muted-foreground">{t("common.planned")}</div>
+                  <div className="font-display text-3xl leading-none font-semibold tabular-nums">
+                    {l.prevu}
+                  </div>
+                </div>
+              </li>
+            );
           })}
-        </div>
+        </ul>
         {bon.rejetMotif && (
           <p className="text-sm text-destructive">
             {t("chargements.reason", { motif: bon.rejetMotif })}
@@ -199,6 +206,7 @@ function Page() {
         )}
         {actions.reject && (
           <Input
+            className="h-12 text-base"
             placeholder={t("chargements.reasonPlaceholder")}
             aria-label={t("chargements.reasonFor", { numero: bon.numero })}
             value={motifs[bon.id] ?? ""}
@@ -206,7 +214,7 @@ function Page() {
           />
         )}
         {(actions.submit || actions.approve || actions.cancel) && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end [&_button]:h-12 [&_button]:text-base sm:[&_button]:h-10 sm:[&_button]:text-sm">
             {actions.cancel && (
               <Button
                 variant="ghost"
@@ -230,6 +238,7 @@ function Page() {
             )}
             {actions.submit && (
               <Button
+                className="order-first col-span-2 sm:order-none"
                 disabled={busy}
                 onClick={() =>
                   soumettre.mutate(bon.id, {
@@ -251,6 +260,7 @@ function Page() {
             )}
             {actions.approve && (
               <Button
+                className="order-first col-span-2 sm:order-none"
                 disabled={busy || missing.length > 0}
                 onClick={() =>
                   approuver.mutate(bon.id, {
@@ -289,9 +299,9 @@ function Page() {
         title={t("chargements.title")}
         subtitle={t("chargements.subtitle")}
         action={
-          <Button onClick={() => setOpen(true)}>
-            <Plus className="size-4" />
-            <span className="hidden sm:inline">{t("chargements.add")}</span>
+          <Button onClick={() => setOpen(true)} className="h-11">
+            <Plus className="size-5" />
+            {t("chargements.add")}
           </Button>
         }
       />
@@ -310,7 +320,7 @@ function Page() {
         {bons.length > 0 && groups.map((g) => section(g.key, g.bons))}
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("chargements.newTitle")}</DialogTitle>
           </DialogHeader>
@@ -318,7 +328,7 @@ function Page() {
             <div className="grid gap-1.5">
               <Label htmlFor="camion">{t("common.truck")}</Label>
               <Select value={camionId} onValueChange={setCamionId}>
-                <SelectTrigger id="camion">
+                <SelectTrigger id="camion" className="h-12 text-base">
                   <SelectValue placeholder={t("common.choose")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -332,10 +342,19 @@ function Page() {
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="date">{t("common.date")}</Label>
-              <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input
+                id="date"
+                type="date"
+                className="h-12 text-base"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
             </div>
             {produits.map((p) => (
-              <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-2">
+              <div
+                key={p.id}
+                className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-xl border p-3"
+              >
                 <Label htmlFor={`prevu-${p.id}`}>
                   {t("chargements.plannedFor", { produit: p.nom })}
                   <span className="block text-xs font-normal text-muted-foreground">
@@ -348,7 +367,8 @@ function Page() {
                   inputMode="numeric"
                   min={0}
                   step={1}
-                  className="text-end"
+                  className="h-12 text-end font-display text-2xl font-semibold"
+                  placeholder="0"
                   value={prevus[p.id] || ""}
                   onChange={(e) =>
                     setPrevus({
@@ -360,7 +380,7 @@ function Page() {
               </div>
             ))}
           </div>
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 [&_button]:h-12 sm:[&_button]:h-10">
             <Button variant="outline" onClick={() => setOpen(false)}>
               {t("common.cancel")}
             </Button>
