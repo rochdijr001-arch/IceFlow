@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, useRouterState, useNavigate } from "@tan
 import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
+  History,
   Store,
   Package,
   Warehouse,
@@ -43,6 +44,7 @@ export const Route = createFileRoute("/admin")({
 
 const items = [
   { key: "dashboard", url: "/admin", icon: LayoutDashboard },
+  { key: "ventes", url: "/admin/ventes", icon: History },
   { key: "pdv", url: "/admin/points-de-vente", icon: Store },
   { key: "zones", url: "/admin/zones", icon: MapPin },
   { key: "produits", url: "/admin/produits", icon: Package },

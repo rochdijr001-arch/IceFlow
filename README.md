@@ -11,7 +11,8 @@ tunisien (DT, 3 décimales).
 
 Deux rôles seulement :
 
-- **Administrateur** (propriétaire) : tableau de bord, points de vente, produits, stock, camions,
+- **Administrateur** (propriétaire) : tableau de bord, historique des ventes (filtres, totaux,
+  export CSV), points de vente, produits, stock, camions,
   zones, chargements (création des bons dépôt → camion, décision sur les écarts), clôtures,
   dettes clients, dépenses, fournisseurs, utilisateurs.
 - **Livreur** : trois onglets seulement.

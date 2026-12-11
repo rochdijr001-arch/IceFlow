@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { ADMIN, db, expectAudit, idOf, login, money, nowIso, one, solde } from "./helpers.ts";
 
@@ -93,5 +94,43 @@ test.describe.serial("Admin : encaissement des dettes et totaux du tableau de bo
     await expect(page.getByTestId("kpi-expensesMonth")).toContainText(
       money(sum(depenses.map((d) => d.montant))),
     );
+  });
+
+  test("historique des ventes : totaux = base, filtre livreur, export CSV", async ({ page }) => {
+    const ventes = await one<{ total: number; total_brut: number; livreur_id: string }[]>(
+      db.from("ventes").select("total, total_brut, livreur_id").gte("jour_tunis", monthStart()),
+    );
+    await login(page, ADMIN, "/admin");
+    await page.getByRole("link", { name: "Historique des ventes" }).click();
+    await expect(page.getByRole("heading", { name: "Historique des ventes" })).toBeVisible();
+    // Default period: the current month, in Tunis days
+    await expect(page.getByTestId("total-net")).toContainText(
+      money(sum(ventes.map((v) => v.total))),
+    );
+    await expect(page.getByTestId("total-brut")).toContainText(
+      money(sum(ventes.map((v) => v.total_brut))),
+    );
+    await expect(page.getByText(`Ventes : ${ventes.length}`)).toBeVisible();
+
+    // Date and time column: JJ/MM/AAAA HH:mm
+    if (ventes.length)
+      await expect(
+        page
+          .getByRole("cell")
+          .filter({ hasText: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ })
+          .first(),
+      ).toBeVisible();
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Exporter CSV" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^ventes_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.csv$/);
+    const csv = readFileSync((await file.path())!, "utf8");
+    expect(csv.charCodeAt(0)).toBe(0xfeff); // BOM: Excel reads UTF-8
+    const lignes = csv.slice(1).trim().split("\r\n");
+    expect(lignes[0]).toBe(
+      "Date et heure;N°;Livreur;Camion;Client;Zone;Brut;Remises;Net;Encaissé;Crédit",
+    );
+    expect(lignes).toHaveLength(ventes.length + 1);
   });
 });

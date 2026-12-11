@@ -71,6 +71,7 @@ test.describe("Interface en arabe (RTL)", () => {
       .toBe("ar");
 
     const pages: [string, string][] = [
+      ["/admin/ventes", "ventes"],
       ["/admin/points-de-vente", "pdv"],
       ["/admin/produits", "produits"],
       ["/admin/stock", "stock"],

@@ -621,6 +621,85 @@ export function useVentes(filter: { depuis: string } | { journeeId: string | und
   return { ventes: query.data ?? [], isLoading: query.isLoading };
 }
 
+// -----------------------------------------------------------------------------
+// Sales history (admin): rechercher_ventes RPC, Tunis days, optional filters
+// -----------------------------------------------------------------------------
+export type FiltresHistorique = {
+  /** Tunis days, "YYYY-MM-DD", both included. */
+  du: string;
+  au: string;
+  livreurId: string;
+  camionId: string;
+  pdvId: string;
+  zoneId: string;
+};
+
+export type LigneHistorique = {
+  id: string;
+  numero: number;
+  createdAt: string;
+  livreurNom: string;
+  camionNom: string;
+  pdvNom: string;
+  zoneNom: string;
+  zoneNomAr: string;
+  totalBrut: number;
+  remiseType: RemiseType | null;
+  remiseValeur: number | null;
+  remiseMontant: number;
+  total: number;
+  encaisse: number;
+  credit: number;
+};
+
+const PAGE = 1000; // PostgREST returns at most 1000 rows per request: fetch page by page
+
+export async function fetchHistorique(f: FiltresHistorique): Promise<LigneHistorique[]> {
+  const args = {
+    p_du: f.du,
+    p_au: f.au,
+    p_livreur_id: f.livreurId || null,
+    p_camion_id: f.camionId || null,
+    p_pdv_id: f.pdvId || null,
+    p_zone_id: f.zoneId || null,
+  };
+  const out: LigneHistorique[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows: Row[] = unwrap(
+      await supabase.rpc("rechercher_ventes", args).range(from, from + PAGE - 1),
+    );
+    for (const r of rows)
+      out.push({
+        id: r.id,
+        numero: r.numero,
+        createdAt: r.created_at,
+        livreurNom: r.livreur_nom ?? "",
+        camionNom: r.camion_nom ?? "",
+        pdvNom: r.pdv_nom ?? "",
+        zoneNom: r.zone_nom ?? "",
+        zoneNomAr: r.zone_nom_ar ?? "",
+        totalBrut: num(r.total_brut),
+        remiseType: r.remise_type ?? null,
+        remiseValeur: r.remise_valeur == null ? null : num(r.remise_valeur),
+        remiseMontant: num(r.remise_montant),
+        total: num(r.total),
+        encaisse: num(r.encaisse),
+        credit: num(r.credit),
+      });
+    if (rows.length < PAGE) return out;
+  }
+}
+
+export function useHistoriqueVentes(filtres: FiltresHistorique) {
+  const valide = !!filtres.du && !!filtres.au && filtres.du <= filtres.au;
+  const query = useQuery({
+    queryKey: [...keys.ventes, "historique", filtres],
+    enabled: valide,
+    queryFn: () => fetchHistorique(filtres),
+  });
+  return { lignes: query.data ?? [], isLoading: query.isLoading && valide, valide };
+}
+
 export function usePaiementsDepuis(depuis: string) {
   const query = useQuery({
     queryKey: [...keys.paiements, depuis],

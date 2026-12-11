@@ -24,6 +24,7 @@ import { Route as AdminPointsDeVenteRouteImport } from './routes/admin.points-de
 import { Route as AdminProduitsRouteImport } from './routes/admin.produits'
 import { Route as AdminStockRouteImport } from './routes/admin.stock'
 import { Route as AdminUtilisateursRouteImport } from './routes/admin.utilisateurs'
+import { Route as AdminVentesRouteImport } from './routes/admin.ventes'
 import { Route as AdminZonesRouteImport } from './routes/admin.zones'
 import { Route as LivreurIndexRouteImport } from './routes/livreur.index'
 import { Route as LivreurCamionRouteImport } from './routes/livreur.camion'
@@ -105,6 +106,11 @@ const AdminUtilisateursRoute = AdminUtilisateursRouteImport.update({
   path: '/utilisateurs',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVentesRoute = AdminVentesRouteImport.update({
+  id: '/ventes',
+  path: '/ventes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminZonesRoute = AdminZonesRouteImport.update({
   id: '/zones',
   path: '/zones',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/admin/produits': typeof AdminProduitsRoute
   '/admin/stock': typeof AdminStockRoute
   '/admin/utilisateurs': typeof AdminUtilisateursRoute
+  '/admin/ventes': typeof AdminVentesRoute
   '/admin/zones': typeof AdminZonesRoute
   '/livreur/camion': typeof LivreurCamionRoute
   '/livreur/cloture': typeof LivreurClotureRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/admin/produits': typeof AdminProduitsRoute
   '/admin/stock': typeof AdminStockRoute
   '/admin/utilisateurs': typeof AdminUtilisateursRoute
+  '/admin/ventes': typeof AdminVentesRoute
   '/admin/zones': typeof AdminZonesRoute
   '/livreur/camion': typeof LivreurCamionRoute
   '/livreur/cloture': typeof LivreurClotureRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/admin/produits': typeof AdminProduitsRoute
   '/admin/stock': typeof AdminStockRoute
   '/admin/utilisateurs': typeof AdminUtilisateursRoute
+  '/admin/ventes': typeof AdminVentesRoute
   '/admin/zones': typeof AdminZonesRoute
   '/livreur/camion': typeof LivreurCamionRoute
   '/livreur/cloture': typeof LivreurClotureRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/admin/produits'
     | '/admin/stock'
     | '/admin/utilisateurs'
+    | '/admin/ventes'
     | '/admin/zones'
     | '/livreur/camion'
     | '/livreur/cloture'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/admin/produits'
     | '/admin/stock'
     | '/admin/utilisateurs'
+    | '/admin/ventes'
     | '/admin/zones'
     | '/livreur/camion'
     | '/livreur/cloture'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/admin/produits'
     | '/admin/stock'
     | '/admin/utilisateurs'
+    | '/admin/ventes'
     | '/admin/zones'
     | '/livreur/camion'
     | '/livreur/cloture'
@@ -376,6 +388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUtilisateursRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/ventes': {
+      id: '/admin/ventes'
+      path: '/ventes'
+      fullPath: '/admin/ventes'
+      preLoaderRoute: typeof AdminVentesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/zones': {
       id: '/admin/zones'
       path: '/zones'
@@ -426,6 +445,7 @@ interface AdminRouteChildren {
   AdminProduitsRoute: typeof AdminProduitsRoute
   AdminStockRoute: typeof AdminStockRoute
   AdminUtilisateursRoute: typeof AdminUtilisateursRoute
+  AdminVentesRoute: typeof AdminVentesRoute
   AdminZonesRoute: typeof AdminZonesRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -442,6 +462,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminProduitsRoute: AdminProduitsRoute,
   AdminStockRoute: AdminStockRoute,
   AdminUtilisateursRoute: AdminUtilisateursRoute,
+  AdminVentesRoute: AdminVentesRoute,
   AdminZonesRoute: AdminZonesRoute,
   AdminIndexRoute: AdminIndexRoute,
 }

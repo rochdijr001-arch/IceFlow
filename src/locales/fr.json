@@ -84,6 +84,7 @@
     "Autre": "Autre"
   },
   "nav": {
+    "ventes": "Historique des ventes",
     "dashboard": "Tableau de bord",
     "pdv": "Points de vente",
     "produits": "Produits",
@@ -115,6 +116,7 @@
     "camions": { "title": "Camions", "description": "Flotte de camions et livreurs attitrés." },
     "chargements": { "title": "Chargements", "description": "Bons de chargement : validation par l'administrateur et réception par le livreur." },
     "zones": { "title": "Zones", "description": "Zones de livraison des clients (ex. Monastir)." },
+    "ventes": { "title": "Historique des ventes", "description": "Toutes les ventes, filtrées par période, livreur, camion, client ou zone, avec export CSV." },
     "clotures": { "title": "Clôtures", "description": "Validation des clôtures de caisse des livreurs et écarts." },
     "dettes": { "title": "Dettes clients", "description": "Soldes impayés des points de vente." },
     "depenses": { "title": "Dépenses", "description": "Suivi des dépenses de l'entreprise." },
@@ -260,6 +262,28 @@
       "rejected": "Bon refusé par l'administrateur.",
       "cancelled": "Bon annulé par l'administrateur."
     }
+  },
+  "historique": {
+    "title": "Historique des ventes",
+    "du": "Du",
+    "au": "Au",
+    "tous": "Tous",
+    "toutes": "Toutes",
+    "client": "Client",
+    "zone": "Zone",
+    "count": "Ventes : {{n}}",
+    "brut": "Brut",
+    "remise": "Remises",
+    "net": "Net",
+    "encaisse": "Encaissé",
+    "credit": "Crédit",
+    "dateHeure": "Date et heure",
+    "numero": "N°",
+    "export": "Exporter CSV",
+    "empty": "Aucune vente pour ces filtres.",
+    "invalidPeriod": "La date de fin doit être après la date de début.",
+    "limited": "Affichage des {{n}} ventes les plus récentes ; l'export CSV contient toutes les ventes.",
+    "reset": "Effacer les filtres"
   },
   "zones": {
     "title": "Zones",
@@ -428,6 +452,7 @@
     "home": "Retour à l'accueil"
   },
   "errors": {
+    "invalidPeriod": "Période invalide",
     "generic": "Une erreur est survenue",
     "actionRefused": "Action refusée.",
     "badCredentials": "Email ou mot de passe incorrect.",

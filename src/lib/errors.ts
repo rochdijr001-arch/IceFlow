@@ -97,6 +97,7 @@ const RULES: Rule[] = [
     "errors.justificationRequired",
     (m) => ({ amount: amount(m[1]) }),
   ],
+  [/^Période invalide/, "errors.invalidPeriod"],
   [/^Type de mouvement invalide/, "errors.invalidMovementType"],
   [/^Le motif est obligatoire/, "errors.reasonRequired"],
   [/^Signe de quantité incohérent/, "errors.inconsistentSign"],

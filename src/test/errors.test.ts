@@ -19,6 +19,7 @@ const SERVER = [
   "La remise dépasse le plafond autorisé de 12.5 %",
   "La remise dépasse le total de la vente",
   "Remise invalide",
+  "Période invalide",
   "Type de remise invalide : cadeau",
   "Le camion contient encore du stock : enregistrez le retour au dépôt avant de l'archiver",
   "Le camion a une tournée ou un bon de chargement en cours",
