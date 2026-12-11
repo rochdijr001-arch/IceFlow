@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 const MIGRATIONS = resolve(__dirname, "../../supabase/migrations");
 const SQL_EDITOR = resolve(__dirname, "../../supabase/sql-editor");
 
-/** Numbered SQL Editor steps (the combined iceflow_v2_complet.sql is not a step). */
+/** Numbered SQL Editor steps (the combined iceflow_v2_etapes_3_a_7.sql is not a step). */
 export const sqlEditorSteps = () =>
   readdirSync(SQL_EDITOR)
     .filter((f) => /^\d{2}_.*\.sql$/.test(f))

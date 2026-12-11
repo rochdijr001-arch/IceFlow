@@ -12,7 +12,9 @@ Appliquez-les **dans l'ordre**, après les migrations existantes. Chacun est dan
 | `05_historique_ventes.sql` | Historique des ventes (admin) : RPC `rechercher_ventes` (période en jours de Tunis, filtres livreur / camion / client / zone). L'étape 4 (interface livreur) n'a pas de SQL |
 | `06_acceptation_auto_chargement.sql` | Réglage `parametres.chargement_auto_accepte` (désactivé par défaut) : un bon créé ou soumis par l'admin est validé puis confirmé aussitôt (dépôt → camion), audit `acceptation_auto`, colonne `bons_chargement.auto_confirme` |
 
-`iceflow_v2_complet.sql` (ajouté à la fin) regroupera toutes les étapes en un seul script.
+`iceflow_v2_etapes_3_a_7.sql` regroupe les étapes 3 à 7 (fichiers 03, 05 et 06) en un seul script, dans une seule
+transaction, à coller d'un bloc après les étapes 1 et 2. Il se relance sans erreur, y compris si les fichiers
+03 à 06 ont déjà été appliqués un par un. Un test vérifie qu'il reste identique à ces fichiers.
 
 Les tests SQL (`bun run test`) appliquent automatiquement les fichiers `NN_*.sql` de ce dossier
 après les migrations, sur une base Postgres en mémoire.
