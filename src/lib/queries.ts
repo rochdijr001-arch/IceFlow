@@ -583,12 +583,13 @@ export const useConfirmerReception = () =>
 // Ventes, paiements, clôtures
 // -----------------------------------------------------------------------------
 const VENTE_SELECT =
-  "id, numero, tournee_id, pdv_id, date, total, total_brut, remise_type, remise_valeur, remise_montant, encaisse, vente_lignes(produit_id, qte, prix_unitaire)";
+  "id, numero, tournee_id, pdv_id, date, created_at, total, total_brut, remise_type, remise_valeur, remise_montant, encaisse, vente_lignes(produit_id, qte, prix_unitaire)";
 const mapVente = (v: Row): Vente => ({
   id: v.id,
   numero: v.numero,
   journeeId: v.tournee_id,
   pdvId: v.pdv_id,
+  createdAt: v.created_at ?? v.date,
   date: v.date,
   totalBrut: num(v.total_brut ?? v.total),
   remiseMontant: num(v.remise_montant),
@@ -603,16 +604,16 @@ const mapVente = (v: Row): Vente => ({
   })),
 });
 
-/** Sales since a date (admin dashboard) or for one cash day (driver). */
+/** Sales since an instant (admin dashboard) or for one cash day (driver), oldest first. */
 export function useVentes(filter: { depuis: string } | { journeeId: string | undefined }) {
   const query = useQuery({
     queryKey: [...keys.ventes, filter],
     enabled: !("journeeId" in filter) || !!filter.journeeId,
     queryFn: async () => {
-      let q = supabase.from("ventes").select(VENTE_SELECT).order("date");
+      let q = supabase.from("ventes").select(VENTE_SELECT).order("created_at");
       q =
         "depuis" in filter
-          ? q.gte("date", filter.depuis)
+          ? q.gte("created_at", filter.depuis)
           : q.eq("tournee_id", filter.journeeId as string);
       return unwrap(await q).map(mapVente);
     },

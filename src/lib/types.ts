@@ -108,6 +108,8 @@ export type Vente = {
   numero: number;
   journeeId: string;
   pdvId: string;
+  /** Exact time of the sale (server clock, ISO); shown in Tunis time. */
+  createdAt: string;
   date: string;
   lignes: { produitId: string; qte: number; prix: number }[];
   /** Before discount. */
@@ -136,5 +138,6 @@ export type Cloture = {
   statut: string;
 };
 
-/** Local date as YYYY-MM-DD (for date inputs and day comparisons, not for display). */
-export const todayISO = (d = new Date()) => d.toLocaleDateString("sv-SE");
+/** Day in Tunis as YYYY-MM-DD (for date inputs and day comparisons, not for display). */
+export const todayISO = (d = new Date()) =>
+  d.toLocaleDateString("sv-SE", { timeZone: "Africa/Tunis" });

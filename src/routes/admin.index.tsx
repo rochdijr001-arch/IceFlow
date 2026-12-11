@@ -14,8 +14,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/CrudPage";
 import { useDepenses, useDettes, usePaiementsDepuis, useVentes } from "@/lib/queries";
 import { sumBy } from "@/lib/money";
-import { todayISO } from "@/lib/types";
-import { useFormat } from "@/lib/format";
+import { addDays, debutJourTunis, jourTunis, useFormat } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/admin/")({
@@ -27,21 +26,20 @@ function Dashboard() {
   const { t } = useTranslation();
   const fmt = useFormat();
   const now = new Date();
-  const today = todayISO(now);
-  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  // Local date for the expense dates, local midnight as an instant for the timestamps
-  const monthStart = todayISO(firstOfMonth);
-  const monthStartTs = firstOfMonth.toISOString();
+  // Days are Tunis days: a sale at 00:30 in Tunis counts for that day, whatever the browser's zone
+  const today = jourTunis(now);
+  const monthStart = `${today.slice(0, 8)}01`;
+  const monthStartTs = debutJourTunis(monthStart);
   const { ventes } = useVentes({ depuis: monthStartTs });
   const { paiements } = usePaiementsDepuis(monthStartTs);
   // Archived clients that still owe money count in the debts total
   const { debiteurs } = useDettes();
   const { rows: allDepenses } = useDepenses();
 
-  const dayOf = (iso: string) => todayISO(new Date(iso));
+  const dayOf = (iso: string) => jourTunis(iso);
   // Amounts are summed in millimes, so 3-decimal dinars never drift
   const ventesJour = sumBy(
-    ventes.filter((v) => dayOf(v.date) === today),
+    ventes.filter((v) => dayOf(v.createdAt) === today),
     (v) => v.total,
   );
   // Net sales (after discounts); discounts granted shown separately
@@ -56,12 +54,12 @@ function Dashboard() {
     allDepenses.filter((d) => d.date >= monthStart),
     (d) => d.montant,
   );
-  const salesData = Array.from({ length: now.getDate() }, (_, i) => {
-    const day = todayISO(new Date(now.getFullYear(), now.getMonth(), i + 1));
+  const salesData = Array.from({ length: Number(today.slice(8)) }, (_, i) => {
+    const day = addDays(monthStart, i);
     return {
       j: String(i + 1),
       v: sumBy(
-        ventes.filter((v) => dayOf(v.date) === day),
+        ventes.filter((v) => dayOf(v.createdAt) === day),
         (v) => v.total,
       ),
     };

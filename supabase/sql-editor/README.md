@@ -8,8 +8,11 @@ Appliquez-les **dans l'ordre**, après les migrations existantes. Chacun est dan
 |---|---|
 | `01_zones_sans_tournees.sql` | Zones clients, retrait des tournées planifiées, journée de caisse automatique |
 | `02_remise_vente.sql` | Table `parametres` (plafond des remises, 20 % par défaut), remise par vente calculée par le serveur |
+| `03_date_heure_vente.sql` | Date et heure de vente : `created_at` (heure serveur), colonne `jour_tunis` (jour à Tunis) et fonction `jour_tunis()` pour les filtres et rapports |
 
 `iceflow_v2_complet.sql` (ajouté à la fin) regroupera toutes les étapes en un seul script.
 
 Les tests SQL (`bun run test`) appliquent automatiquement les fichiers `NN_*.sql` de ce dossier
 après les migrations, sur une base Postgres en mémoire.
+
+Le seed de démonstration (`supabase/seed.sql`) suppose les étapes 01 à 03 appliquées.

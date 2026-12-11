@@ -382,7 +382,7 @@ function Page() {
             <div className="grid gap-2 text-sm tabular-nums">
               <div className="text-muted-foreground">
                 {recu.numero ? `${t("vente.receiptNumber", { numero: recu.numero })} · ` : ""}
-                {fmt.date(recu.date)}
+                {fmt.dateTime(recu.date)}
               </div>
               <div className="font-medium">
                 {pointsDeVente.find((p) => p.id === recu.pdvId)?.nom}

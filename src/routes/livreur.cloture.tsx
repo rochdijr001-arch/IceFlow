@@ -115,7 +115,15 @@ function Page() {
             key={v.id}
             className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b p-3 text-sm last:border-0"
           >
-            <span className="truncate">{pointsDeVente.find((p) => p.id === v.pdvId)?.nom}</span>
+            <span className="min-w-0">
+              <span className="block truncate">
+                {pointsDeVente.find((p) => p.id === v.pdvId)?.nom}
+              </span>
+              <span className="block text-xs text-muted-foreground tabular-nums">
+                {v.numero ? `${t("vente.receiptNumber", { numero: v.numero })} · ` : ""}
+                {fmt.dateTime(v.createdAt)}
+              </span>
+            </span>
             <span className="text-end font-medium">
               {fmt.money(v.total)}
               {v.remiseMontant > 0 && (
