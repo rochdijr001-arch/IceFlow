@@ -135,8 +135,20 @@ test.describe.serial("Livreur : zone, vente, dette, clôture de caisse → valid
     // From the client list: the sale opens with this client already chosen
     await page.getByRole("link", { name: /TEST Client 1/ }).click();
     await expect(page).toHaveURL(/\/livreur\/vente\?pdv=/);
-    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: `Plus ${A}` }).click();
-    await page.getByRole("button", { name: `Plus ${B}` }).click();
+    // On-screen keypad: more than the truck holds is blocked, then 3 × A and 1 × B
+    const produits = page.getByRole("group", { name: "Produits" });
+    const pave = page.getByRole("group", { name: "Pavé numérique" });
+    const touche = (name: string) => pave.getByRole("button", { name, exact: true });
+    await produits.getByRole("button", { name: A }).click();
+    for (let i = 0; i < 4; i++) await touche("9").click();
+    await expect(pave.getByRole("alert")).toContainText("Stock insuffisant");
+    await expect(touche("Ajouter")).toBeDisabled();
+    await touche("Tout effacer").click();
+    await touche("3").click();
+    await touche("Ajouter").click();
+    await produits.getByRole("button", { name: B }).click();
+    await touche("1").click();
+    await touche("Ajouter").click();
     const total = 3 * 150 + 1800; // 2250
     await expect(page.getByTestId("total")).toHaveText(money(total));
     await page.getByLabel("Montant encaissé (DT)").fill("1000");

@@ -157,8 +157,14 @@ test.describe("Interface en arabe (RTL)", () => {
     await tabs.nth(0).click();
     await page.getByRole("link", { name: /TEST Client 3/ }).click();
     await expectArabicPage(page, "vente");
-    for (let i = 0; i < 3; i++)
-      await page.getByRole("button", { name: `زيادة E2E Millimes` }).click();
+    await page
+      .getByRole("group", { name: ar.vente.produits })
+      .getByRole("button", { name: "E2E Millimes" })
+      .click();
+    const pave = page.getByRole("group", { name: ar.vente.pave });
+    await pave.getByRole("button", { name: "3", exact: true }).click();
+    await page.screenshot({ path: testInfo.outputPath("ar-livreur-pave.png") });
+    await pave.getByRole("button", { name: ar.vente.ajouter, exact: true }).click();
     await expect(page.getByTestId("total")).toHaveText(money(2.265, "ar"));
     await page.screenshot({ path: testInfo.outputPath("ar-livreur-vente.png") });
     await page.getByRole("button", { name: ar.vente.validate }).click();
